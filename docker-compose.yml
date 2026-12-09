@@ -1,0 +1,47 @@
+services:
+  mongo1:
+    image: mongo:7
+    container_name: urgencias-mongo1
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo1_data:/data/db
+    healthcheck:
+      test: |
+        mongosh --port 27017 --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo1:27017',priority:2},{_id:1,host:'mongo2:27018'},{_id:2,host:'mongo3:27019'}]}).ok }"
+      interval: 5s
+      timeout: 30s
+      retries: 30
+    networks:
+      - urgencias-network
+
+  mongo2:
+    image: mongo:7
+    container_name: urgencias-mongo2
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports:
+      - "127.0.0.1:27018:27018"
+    volumes:
+      - mongo2_data:/data/db
+    networks:
+      - urgencias-network
+
+  mongo3:
+    image: mongo:7
+    container_name: urgencias-mongo3
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    ports:
+      - "127.0.0.1:27019:27019"
+    volumes:
+      - mongo3_data:/data/db
+    networks:
+      - urgencias-network
+
+volumes:
+  mongo1_data:
+  mongo2_data:
+  mongo3_data:
+
+networks:
+  urgencias-network:
