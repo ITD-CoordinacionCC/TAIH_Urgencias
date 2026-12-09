@@ -1,0 +1,71 @@
+﻿@page
+@using Urgencias.Web.Models
+@model IndexModel
+@{
+    ViewData["Title"] = "Tablero de espera";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Tablero de espera</h1>
+    <form method="get" class="d-flex gap-2">
+        <select name="estado" class="form-select" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            @foreach (var e in EstadosIngreso.Todos)
+            {
+                <option value="@e" selected="@(e == Model.Estado)">@e</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+    </form>
+</div>
+
+@if (!Model.Pacientes.Any())
+{
+    <div class="alert alert-info">No hay pacientes con ese filtro.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Prioridad</th>
+                    <th>Folio</th>
+                    <th>Paciente</th>
+                    <th>Motivo</th>
+                    <th>Consultorio</th>
+                    <th>Estado</th>
+                    <th>Espera</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Pacientes)
+                {
+                    <tr>
+                        <td><span class="badge @ClasePrioridad(p.Prioridad)">@p.Prioridad</span></td>
+                        <td>@p.Folio</td>
+                        <td>@p.Nombre</td>
+                        <td>@p.Motivo</td>
+                        <td>@(p.Consultorio ?? "Sin asignar")</td>
+                        <td>@p.Estado</td>
+                        <td>@FormatoEspera(p.TiempoEspera)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@functions {
+    static string ClasePrioridad(Prioridad p) => p switch
+    {
+        Prioridad.Rojo => "text-bg-danger",
+        Prioridad.Naranja => "text-bg-orange",
+        Prioridad.Amarillo => "text-bg-warning",
+        Prioridad.Verde => "text-bg-success",
+        _ => "text-bg-primary"
+    };
+
+    static string FormatoEspera(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{(int)t.TotalMinutes} min";
+}
