@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Urgencias.Domain.Enums;
@@ -156,16 +155,17 @@ public sealed class GestorTokenModuloExterno : IGestorTokenModuloExterno
                 respuesta.StatusCode);
         }
 
-        var cuerpo = await respuesta.Content.ReadFromJsonAsync<RespuestaTokenDto>(JsonOpciones, timeoutCts.Token)
-            ?? throw new InvalidOperationException($"Respuesta de token vacía del módulo '{modulo}'.");
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>(JsonOpciones, timeoutCts.Token);
 
-        var accessToken = cuerpo.AccessToken ?? cuerpo.Token;
+        // Acepta OAuth2 plano (access_token / token / expires_in) y el sobre del contrato general
+        // { "data": { "attributes": { "accessToken", "expiresIn" } } } que usan Quirófano y Seguridad.
+        var (accessToken, expiresIn) = LeerToken(cuerpo);
         if (string.IsNullOrWhiteSpace(accessToken))
         {
             throw new InvalidOperationException($"El módulo '{modulo}' no devolvió access_token ni token.");
         }
 
-        var vidaSegundos = cuerpo.ExpiresIn is > 0 ? cuerpo.ExpiresIn.Value : 300;
+        var vidaSegundos = expiresIn is > 0 ? expiresIn.Value : 300;
         var expiraEn = _timeProvider.GetUtcNow().AddSeconds(vidaSegundos);
 
         _logger.LogInformation(
@@ -177,8 +177,28 @@ public sealed class GestorTokenModuloExterno : IGestorTokenModuloExterno
 
     private sealed record TokenEnCache(string AccessToken, DateTimeOffset ExpiraEnUtc);
 
-    private sealed record RespuestaTokenDto(
-        [property: JsonPropertyName("access_token")] string? AccessToken,
-        [property: JsonPropertyName("token")] string? Token,
-        [property: JsonPropertyName("expires_in")] int? ExpiresIn);
+    private static (string? Token, int? ExpiresIn) LeerToken(JsonElement cuerpo)
+    {
+        if (cuerpo.ValueKind != JsonValueKind.Object)
+        {
+            return (null, null);
+        }
+
+        var origen = cuerpo;
+        if (cuerpo.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object &&
+            data.TryGetProperty("attributes", out var atributos) && atributos.ValueKind == JsonValueKind.Object)
+        {
+            origen = atributos;
+        }
+
+        var token = LeerTexto(origen, "access_token") ?? LeerTexto(origen, "accessToken") ?? LeerTexto(origen, "token");
+        var expira = LeerEntero(origen, "expires_in") ?? LeerEntero(origen, "expiresIn");
+        return (token, expira);
+    }
+
+    private static string? LeerTexto(JsonElement obj, string nombre) =>
+        obj.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static int? LeerEntero(JsonElement obj, string nombre) =>
+        obj.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : null;
 }
