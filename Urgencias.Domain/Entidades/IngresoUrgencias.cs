@@ -1,0 +1,73 @@
+using Urgencias.Domain.Enums;
+
+namespace Urgencias.Domain.Entidades;
+
+/// <summary>
+/// Agregado raíz de una atención en el módulo de Urgencias (folio).
+/// Centraliza los datos de recepción (CU03–CU05), triage (CU07–CU10) y referencia clínica
+/// requerida por otros módulos (edad y embarazo para CU24 Quirófano; UidTriageActual para Banco de Sangre).
+/// </summary>
+public sealed class IngresoUrgencias
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Folio { get; init; } = string.Empty;
+
+    /// <summary>UUID del paciente (real o provisional en CU04 hasta vincularse en CU05).</summary>
+    public Guid PacienteUuid { get; set; }
+
+    /// <summary>Conserva el UUID provisional original tras la vinculación de CU05 para auditoría.</summary>
+    public Guid? PacienteUuidProvisional { get; set; }
+
+    public bool EsNoIdentificado { get; set; }
+    public string NombrePaciente { get; set; } = string.Empty;
+
+    /// <summary>Edad y embarazo obtenidos de Expediente Clínico (necesarios para CU24 Quirófano).</summary>
+    public int? EdadPacienteAnios { get; set; }
+    public bool? EstaEmbarazada { get; set; }
+
+    /// <summary>Grupo y factor Rh obtenidos de Expediente Clínico si están disponibles (CU11).</summary>
+    public GrupoSanguineo? GrupoSanguineo { get; set; }
+    public FactorRh? FactorRh { get; set; }
+
+    /// <summary>Descripción física utilizada cuando el paciente ingresa como no identificado (CU04).</summary>
+    public string? DescripcionFisica { get; set; }
+
+    public DateTimeOffset HoraLlegadaUtc { get; init; } = DateTimeOffset.UtcNow;
+    public string MotivoConsulta { get; set; } = string.Empty;
+    public FormaLlegada FormaLlegada { get; init; }
+    public TipoDerechohabiente TipoDerechohabiente { get; set; }
+
+    // Datos del responsable del paciente (si es null, se notifica a Trabajo Social vía CU06)
+    public string? ResponsableNombre { get; set; }
+    public string? ResponsableTelefono { get; set; }
+    public string? ResponsableParentesco { get; set; }
+
+    // Estado y triage (CU07–CU10)
+    public EstadoIngresoUrgencias Estado { get; set; } = EstadoIngresoUrgencias.EnEsperaDeTriage;
+    public bool EstaActivo => Estado != EstadoIngresoUrgencias.Egresado;
+
+    public PrioridadTriage? PrioridadActual { get; set; }
+
+    /// <summary>UUID de la clasificación de triage vigente (requerido por Banco de Sangre como uidTriage).</summary>
+    public Guid? UidTriageActual { get; set; }
+    public bool AlertaRojaActiva { get; set; }
+
+    /// <summary>Historial de signos vitales registrados durante la atención (CU07).</summary>
+    public List<RegistroSignosVitales> SignosVitales { get; init; } = [];
+
+    /// <summary>Historial completo de clasificaciones y reclasificaciones de triage (CU08).</summary>
+    public List<RegistroClasificacionTriage> HistorialTriage { get; init; } = [];
+
+    // Consultorio asignado (CU08 Reanimación / CU09)
+    public string? ConsultorioAsignadoId { get; set; }
+    public string? ConsultorioAsignadoNombre { get; set; }
+    public string? MedicoAsignadoId { get; set; }
+    public string? MedicoAsignadoNombre { get; set; }
+
+    // Trazabilidad de recepción
+    public Guid? ValidacionDerechohabienciaId { get; set; }
+    public string? FolioNotificacionTrabajoSocial { get; set; }
+    public string RegistradoPor { get; init; } = string.Empty;
+    public DateTimeOffset FechaCreacionUtc { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? FechaVinculacionUtc { get; set; }
+}
