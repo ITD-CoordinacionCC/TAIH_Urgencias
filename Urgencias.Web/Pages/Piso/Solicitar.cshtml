@@ -1,0 +1,87 @@
+@page
+@using Urgencias.Domain.Enums
+@model SolicitarModel
+@{
+    ViewData["Title"] = "Enviar a piso";
+}
+
+<h1 class="h3 mb-1">Enviar paciente a Piso Hospitalario</h1>
+<p class="text-muted mb-4">Los diagnósticos se toman de la valoración del paciente. Registra al menos uno antes de enviarlo.</p>
+
+@if (Model.Disponibilidad.Any())
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var d in Model.Disponibilidad)
+        {
+            <span class="badge @(d.CamasDisponibles > 0 ? "text-bg-success" : "text-bg-danger") fs-6">
+                @NombreServicio(d.Servicio): @d.CamasDisponibles disponibles
+            </span>
+        }
+    </div>
+}
+else
+{
+    <div class="alert alert-secondary">No se pudo consultar la disponibilidad de Piso. Aun así puedes enviar la solicitud.</div>
+}
+
+@if (Model.Respuesta is { } r)
+{
+    if (r.Pendiente)
+    {
+        <div class="alert alert-warning" role="status">
+            <strong>Piso no respondió.</strong> La solicitud del folio @r.Folio quedó guardada y se reenviará sin duplicarse.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-success" role="status">
+            Solicitud registrada en Piso con el folio <strong class="font-monospace">@r.FolioSolicitudPiso</strong> (estado @r.Estado).
+            <a asp-page="/Piso/Estado" asp-route-folio="@r.FolioSolicitudPiso" class="alert-link ms-2">Ver estado</a>
+        </div>
+    }
+}
+
+<div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+<form method="post" class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="Datos.Folio" class="form-label"></label>
+        <input asp-for="Datos.Folio" class="form-control font-monospace" maxlength="30" required />
+        <span asp-validation-for="Datos.Folio" class="text-danger small"></span>
+    </div>
+
+    <fieldset class="col-md-8">
+        <legend class="form-label fs-6">Servicio</legend>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" asp-for="Datos.ServicioDestino" value="@ServicioDestinoPiso.Hospitalizacion" id="serv-hosp" />
+            <label class="form-check-label" for="serv-hosp">Hospitalización</label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" asp-for="Datos.ServicioDestino" value="@ServicioDestinoPiso.TerapiaIntensiva" id="serv-uti" />
+            <label class="form-check-label" for="serv-uti">Terapia intensiva</label>
+        </div>
+    </fieldset>
+
+    <div class="col-12">
+        <label asp-for="Datos.Motivo" class="form-label"></label>
+        <textarea asp-for="Datos.Motivo" class="form-control" rows="3" maxlength="500" required></textarea>
+        <span asp-validation-for="Datos.Motivo" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="Datos.EsUrgente" class="form-check-input" />
+            <label asp-for="Datos.EsUrgente" class="form-check-label"></label>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">Enviar a Piso</button>
+        <a asp-page="/Index" class="btn btn-outline-secondary ms-2">Volver al tablero</a>
+    </div>
+</form>
+
+@functions {
+    static string NombreServicio(ServicioDestinoPiso s) =>
+        s == ServicioDestinoPiso.TerapiaIntensiva ? "Terapia intensiva" : "Hospitalización";
+}

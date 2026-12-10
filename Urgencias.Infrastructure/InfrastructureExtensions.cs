@@ -70,12 +70,14 @@ public static class InfrastructureExtensions
             services.AddSingleton<ITrabajoSocialCliente, TrabajoSocialClienteSimulado>();
             services.AddSingleton<IExpedienteClinicoCliente, ExpedienteClinicoClienteSimulado>();
             services.AddSingleton<IQuirofanoCliente, QuirofanoClienteSimulado>();
+            services.AddSingleton<IPisoHospitalarioCliente, PisoHospitalarioClienteSimulado>();
         }
         else
         {
             services.AddScoped<ITrabajoSocialCliente, TrabajoSocialClienteHttp>();
             services.AddScoped<IExpedienteClinicoCliente, ExpedienteClinicoClienteHttp>();
             services.AddScoped<IQuirofanoCliente, QuirofanoClienteHttp>();
+            services.AddScoped<IPisoHospitalarioCliente, PisoHospitalarioClienteHttp>();
         }
 
         return services;

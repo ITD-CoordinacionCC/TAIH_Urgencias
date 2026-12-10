@@ -239,6 +239,32 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     }
 
     [Fact]
+    public async Task EnviarAPiso_ComoEnfermeria_SeNiega()
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, RolesUrgencias.Enfermeria);
+
+        var respuesta = await client.GetAsync("/Piso/Solicitar");
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Contains("/Login", respuesta.Headers.Location!.ToString());
+    }
+
+    [Fact]
+    public async Task EnviarAPiso_ComoMedico_MuestraDisponibilidadSimulada()
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, RolesUrgencias.Medico);
+
+        var respuesta = await client.GetAsync("/Piso/Solicitar?folio=URG-20261210-40000002");
+        var html = await respuesta.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("Terapia intensiva", html);
+        Assert.Contains("URG-20261210-40000002", html);
+    }
+
+    [Fact]
     public async Task Login_ReturnUrlExterna_NoRedirigeFueraDelSitio()
     {
         var client = CrearCliente();
