@@ -1,42 +1,72 @@
+x-mongo-nodo: &mongo-nodo
+  image: mongo:8.0
+  restart: unless-stopped
+  # La clave interna se escribe dentro del contenedor con los permisos que exige MongoDB
+  # (si se montara desde Windows, la rechazaría). Cada nodo usa su propio puerto.
+  entrypoint:
+    - bash
+    - -c
+    - |
+      echo "$$MONGO_REPLICA_KEY" > /data/keyfile
+      chmod 400 /data/keyfile
+      chown 999:999 /data/keyfile
+      exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --port "$$MONGO_PUERTO" --keyFile /data/keyfile
+  networks:
+    - urgencias-network
+
 services:
   mongo1:
-    image: mongo:7
+    <<: *mongo-nodo
     container_name: urgencias-mongo1
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    environment:
+      MONGO_PUERTO: "27017"
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?falta MONGO_REPLICA_KEY en el .env}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?falta MONGO_ROOT_USER en el .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?falta MONGO_ROOT_PASSWORD en el .env}
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo1_data:/data/db
+    depends_on:
+      - mongo2
+      - mongo3
+    # Inicia el conjunto de réplicas la primera vez (sin contenedor "init"); después solo revisa su estado.
     healthcheck:
-      test: |
-        mongosh --port 27017 --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo1:27017',priority:2},{_id:1,host:'mongo2:27018'},{_id:2,host:'mongo3:27019'}]}).ok }"
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --port 27017 --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin --eval
+          "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [
+          { _id: 0, host: 'mongo1:27017', priority: 2 },
+          { _id: 1, host: 'mongo2:27018' },
+          { _id: 2, host: 'mongo3:27019' } ] }).ok }"
       interval: 5s
       timeout: 30s
       retries: 30
-    networks:
-      - urgencias-network
+      start_period: 20s
 
   mongo2:
-    image: mongo:7
+    <<: *mongo-nodo
     container_name: urgencias-mongo2
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    environment:
+      MONGO_PUERTO: "27018"
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?falta MONGO_REPLICA_KEY en el .env}
     ports:
       - "127.0.0.1:27018:27018"
     volumes:
       - mongo2_data:/data/db
-    networks:
-      - urgencias-network
 
   mongo3:
-    image: mongo:7
+    <<: *mongo-nodo
     container_name: urgencias-mongo3
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    environment:
+      MONGO_PUERTO: "27019"
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?falta MONGO_REPLICA_KEY en el .env}
     ports:
       - "127.0.0.1:27019:27019"
     volumes:
       - mongo3_data:/data/db
-    networks:
-      - urgencias-network
 
 volumes:
   mongo1_data:
