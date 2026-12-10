@@ -57,6 +57,13 @@ public sealed class IngresoUrgencias
 
     /// <summary>Historial completo de clasificaciones y reclasificaciones de triage (CU08).</summary>
     public List<RegistroClasificacionTriage> HistorialTriage { get; init; } = [];
+    
+    // Valoración médica y diagnósticos (CU11 y CU13)
+    /// <summary>Inicio de la valoración médica (CU11). Null mientras nadie la inicie.</summary>
+    public ValoracionMedica? Valoracion { get; set; }
+
+    /// <summary>Diagnósticos con el código CIE-10 en campo aparte (CU13). Quirófano los pide en CU24.</summary>
+    public List<RegistroDiagnostico> Diagnosticos { get; init; } = [];
 
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }

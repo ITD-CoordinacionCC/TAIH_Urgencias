@@ -42,6 +42,9 @@ public static class InfrastructureExtensions
         services.AddScoped<ISolicitudExternaRepositorio, SolicitudExternaRepositorio>();
         services.AddScoped<IIngresoUrgenciasRepositorio, IngresoUrgenciasRepositorio>();
         services.AddScoped<IReferenciaExternaRepositorio, ReferenciaExternaRepositorio>();
+        // Repositorios: escrituras clínicas atómicas (CU11+) y catálogo CIE-10 (CU13)
+        services.AddScoped<IRegistroClinicoRepositorio, RegistroClinicoRepositorio>();
+        services.AddScoped<ICatalogoCie10Repositorio, CatalogoCie10Repositorio>();
 
         // Infraestructura HTTP base para clientes reales de módulos externos (tokens + timeout 5s)
         services.AddHttpClient(GestorTokenModuloExterno.NombreHttpClientTokens, client =>

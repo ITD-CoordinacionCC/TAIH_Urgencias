@@ -1,0 +1,21 @@
+# Catálogo CIE-10 para Urgencias. Formato: codigo|descripcion (una por línea, UTF-8).
+# SEMILLA TEMPORAL con diagnósticos frecuentes en urgencias, solo para poder trabajar.
+# Se reemplaza por el catálogo oficial de la Secretaría de Salud (datos.gob.mx, "Catálogo CIE-10"),
+# convertido a este mismo formato. Los códigos nuevos se cargan solos en el siguiente arranque.
+A09|Diarrea y gastroenteritis de presunto origen infeccioso
+E11.9|Diabetes mellitus no insulinodependiente, sin mención de complicación
+I10|Hipertensión esencial (primaria)
+I21.9|Infarto agudo del miocardio, sin otra especificación
+I63.9|Infarto cerebral, no especificado
+J18.9|Neumonía, no especificada
+J45.9|Asma, no especificada
+K37|Apendicitis, no especificada
+N39.0|Infección de vías urinarias, sitio no especificado
+O14.1|Preeclampsia severa
+R07.4|Dolor en el pecho, no especificado
+R10.4|Otros dolores abdominales y los no especificados
+R50.9|Fiebre, no especificada
+S06.0|Conmoción cerebral
+S52.5|Fractura de la epífisis inferior del radio
+T14.1|Herida de región no especificada del cuerpo
+T78.2|Choque anafiláctico, no especificado

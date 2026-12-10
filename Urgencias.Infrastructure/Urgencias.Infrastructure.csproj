@@ -16,5 +16,10 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
   </ItemGroup>
+    
+  <ItemGroup>
+    <!-- Catálogo CIE-10 (CU13): se incluye dentro del ensamblado para que viaje en la imagen de Docker -->
+    <EmbeddedResource Include="Persistencia\Datos\cie10.txt" LogicalName="Urgencias.Infrastructure.Persistencia.Datos.cie10.txt" />
+  </ItemGroup>
 
 </Project>
