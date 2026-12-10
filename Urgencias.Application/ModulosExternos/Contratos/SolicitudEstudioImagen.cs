@@ -3,15 +3,15 @@ using Urgencias.Domain.Enums;
 namespace Urgencias.Application.ModulosExternos.Contratos;
 
 /// <summary>
-/// Lo que Urgencias necesita mandar a Imagenología (CU22).
-/// Suposición: los campos son nuestra propuesta; se ajustan cuando Imagenología publique su API.
+/// Lo que Urgencias manda a Imagenología (CU22): POST /api/solicitudes con moduloOrigen URG
+/// y una claveOrigen propia por pedido. Imagenología no pide región anatómica ni nivel de triage.
+/// Suposición: los demás campos se ajustan cuando Imagenología confirme su contrato con Urgencias.
 /// </summary>
 public sealed record SolicitudEstudioImagen(
     string FolioSolicitud,
     string FolioIngreso,
     Guid PacienteUuid,
     TipoEstudioImagen Tipo,
-    string RegionAnatomica,
+    PrioridadEstudioImagen Prioridad,
     string DiagnosticoPresuntivoCie10,
-    int NivelTriage,
     string SolicitadoPor);

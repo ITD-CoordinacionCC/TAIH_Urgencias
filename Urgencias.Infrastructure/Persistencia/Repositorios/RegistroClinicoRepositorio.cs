@@ -1,4 +1,5 @@
 using MongoDB.Driver;
+using MongoDB.Driver.Linq;
 using Urgencias.Application.Repositorios;
 using Urgencias.Domain.Entidades;
 using Urgencias.Domain.Enums;
@@ -70,4 +71,132 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
         return resultado.MatchedCount > 0;
     }
+
+    public async Task<bool> RegistrarNotaInicialAsync(
+        Guid ingresoId,
+        NotaInicialUrgencias nota,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(nota);
+
+        // Solo se guarda si todavía no hay nota inicial: dos médicos al mismo tiempo no la duplican.
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Estado, EstadoIngresoUrgencias.EnAtencion),
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.NotaInicial, null));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Set(i => i.NotaInicial, nota);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> AgregarManiobraAsync(
+        Guid ingresoId,
+        RegistroManiobraEstabilizacion maniobra,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(maniobra);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.Maniobras, maniobra);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> AgregarProcedimientoAsync(
+        Guid ingresoId,
+        RegistroProcedimiento procedimiento,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(procedimiento);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Estado, EstadoIngresoUrgencias.EnAtencion));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.Procedimientos, procedimiento);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> AgregarSolicitudSangreAsync(
+        Guid ingresoId,
+        SolicitudSangreEstabilizacion solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.SolicitudesSangre, solicitud);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> ConfirmarEnvioSolicitudSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string folioBancoSangre,
+        string estadoBanco,
+        CancellationToken cancellationToken = default)
+    {
+        // FirstMatchingElement() es el operador posicional "$": solo cambia la solicitud que hizo match.
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().FolioBancoSangre, folioBancoSangre)
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().EstadoBanco, estadoBanco);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(
+            FiltroSolicitudSangre(ingresoId, solicitudId), actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> RegistrarAdicionalSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        Guid uidAdicional,
+        int cantidad,
+        string estadoBanco,
+        CancellationToken cancellationToken = default)
+    {
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Inc(i => i.SolicitudesSangre.FirstMatchingElement().Solicitadas, cantidad)
+            .Push(i => i.SolicitudesSangre.FirstMatchingElement().UidsAdicionales, uidAdicional)
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().EstadoBanco, estadoBanco);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(
+            FiltroSolicitudSangre(ingresoId, solicitudId), actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> ActualizarEstadoSolicitudSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string estadoBanco,
+        int entregadas,
+        DateTimeOffset fechaConsultaUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().EstadoBanco, estadoBanco)
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().Entregadas, entregadas)
+            .Set(i => i.SolicitudesSangre.FirstMatchingElement().FechaUltimaConsultaUtc, fechaConsultaUtc);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(
+            FiltroSolicitudSangre(ingresoId, solicitudId), actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    private static FilterDefinition<IngresoUrgencias> FiltroSolicitudSangre(Guid ingresoId, Guid solicitudId) =>
+        Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.ElemMatch(i => i.SolicitudesSangre, s => s.Id == solicitudId));
 }

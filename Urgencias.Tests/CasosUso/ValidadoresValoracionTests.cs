@@ -28,6 +28,7 @@ public sealed class ValidadoresValoracionTests
             "URG-$where",
             "INFARTO",
             (TipoDiagnostico)99,
+            (CertezaDiagnostico)99,
             "texto con $regex");
 
         var resultado = validator.Validate(cmd);
@@ -36,6 +37,7 @@ public sealed class ValidadoresValoracionTests
         Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(cmd.Folio));
         Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(cmd.CodigoCie10));
         Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(cmd.Tipo));
+        Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(cmd.Certeza));
         Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(cmd.Observaciones));
     }
 
@@ -48,7 +50,7 @@ public sealed class ValidadoresValoracionTests
         var validator = new RegistrarDiagnosticoValidator();
 
         var resultado = validator.Validate(
-            new RegistrarDiagnosticoCommand("URG-20261210-00000001", codigo, TipoDiagnostico.Definitivo));
+            new RegistrarDiagnosticoCommand("URG-20261210-00000001", codigo, TipoDiagnostico.Principal, CertezaDiagnostico.Definitivo));
 
         Assert.True(resultado.IsValid);
     }

@@ -52,7 +52,7 @@ public sealed class RegistrarDiagnosticoHandlerTests
             .Returns(true);
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Presuntivo, "Dolor opresivo de 40 min"),
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo, "Dolor opresivo de 40 min"),
             CancellationToken.None);
 
         Assert.True(resultado.Exito);
@@ -64,7 +64,8 @@ public sealed class RegistrarDiagnosticoHandlerTests
             Arg.Is<RegistroDiagnostico>(d =>
                 d.CodigoCie10 == "I21.9" &&
                 d.DescripcionCie10 == _infarto.Descripcion &&
-                d.Tipo == TipoDiagnostico.Presuntivo &&
+                d.Tipo == TipoDiagnostico.Principal &&
+                d.Certeza == CertezaDiagnostico.Presuntivo &&
                 d.RegistradoPor == "med-01"),
             Arg.Any<CancellationToken>());
     }
@@ -75,7 +76,7 @@ public sealed class RegistrarDiagnosticoHandlerTests
         _ingresos.ObtenerPorFolioAsync("URG-NO-EXISTE", Arg.Any<CancellationToken>()).Returns((IngresoUrgencias?)null);
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand("URG-NO-EXISTE", "I21.9", TipoDiagnostico.Presuntivo),
+            new RegistrarDiagnosticoCommand("URG-NO-EXISTE", "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo),
             CancellationToken.None);
 
         Assert.False(resultado.Exito);
@@ -88,7 +89,7 @@ public sealed class RegistrarDiagnosticoHandlerTests
         var ingreso = CrearIngreso(EstadoIngresoUrgencias.EnEsperaDeAtencion);
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Presuntivo),
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo),
             CancellationToken.None);
 
         Assert.False(resultado.Exito);
@@ -103,7 +104,7 @@ public sealed class RegistrarDiagnosticoHandlerTests
         _catalogo.ObtenerPorCodigoAsync("Z99.9", Arg.Any<CancellationToken>()).Returns((DiagnosticoCie10?)null);
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand(ingreso.Folio, "Z99.9", TipoDiagnostico.Definitivo),
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "Z99.9", TipoDiagnostico.Principal, CertezaDiagnostico.Definitivo),
             CancellationToken.None);
 
         Assert.False(resultado.Exito);
@@ -111,18 +112,19 @@ public sealed class RegistrarDiagnosticoHandlerTests
     }
 
     [Fact]
-    public async Task Handle_MismoCodigoYTipoYaRegistrado_DevuelveDuplicado()
+    public async Task Handle_MismoCodigoYCertezaYaRegistrado_DevuelveDuplicado()
     {
         var ingreso = CrearIngreso(EstadoIngresoUrgencias.EnAtencion);
         ingreso.Diagnosticos.Add(new RegistroDiagnostico
         {
             CodigoCie10 = "I21.9",
             DescripcionCie10 = _infarto.Descripcion,
-            Tipo = TipoDiagnostico.Presuntivo
+            Tipo = TipoDiagnostico.Principal,
+            Certeza = CertezaDiagnostico.Presuntivo
         });
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Presuntivo),
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo),
             CancellationToken.None);
 
         Assert.False(resultado.Exito);
@@ -137,7 +139,7 @@ public sealed class RegistrarDiagnosticoHandlerTests
             .Returns(false);
 
         var resultado = await CrearHandler().Handle(
-            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Definitivo),
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Definitivo),
             CancellationToken.None);
 
         Assert.False(resultado.Exito);
@@ -157,5 +159,48 @@ public sealed class RegistrarDiagnosticoHandlerTests
         var unico = Assert.Single(resultado.Valor!);
         Assert.Equal("I21.9", unico.Codigo);
         Assert.Equal(_infarto.Descripcion, unico.Descripcion);
+    }
+
+    [Fact]
+    public async Task Handle_SegundoPrincipalConMismaCerteza_DevuelvePrincipalYaRegistrado()
+    {
+        var ingreso = CrearIngreso(EstadoIngresoUrgencias.EnAtencion);
+        ingreso.Diagnosticos.Add(new RegistroDiagnostico
+        {
+            CodigoCie10 = "R07.4",
+            DescripcionCie10 = "Dolor en el pecho, no especificado",
+            Tipo = TipoDiagnostico.Principal,
+            Certeza = CertezaDiagnostico.Presuntivo
+        });
+
+        var resultado = await CrearHandler().Handle(
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo),
+            CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("DIAGNOSTICO_PRINCIPAL_YA_REGISTRADO", resultado.CodigoError);
+        await _registroClinico.DidNotReceiveWithAnyArgs().AgregarDiagnosticoAsync(Guid.Empty, default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_PresuntivoConfirmadoComoDefinitivo_SeRegistra()
+    {
+        var ingreso = CrearIngreso(EstadoIngresoUrgencias.EnAtencion);
+        ingreso.Diagnosticos.Add(new RegistroDiagnostico
+        {
+            CodigoCie10 = "I21.9",
+            DescripcionCie10 = _infarto.Descripcion,
+            Tipo = TipoDiagnostico.Principal,
+            Certeza = CertezaDiagnostico.Presuntivo
+        });
+        _registroClinico.AgregarDiagnosticoAsync(ingreso.Id, Arg.Any<RegistroDiagnostico>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var resultado = await CrearHandler().Handle(
+            new RegistrarDiagnosticoCommand(ingreso.Folio, "I21.9", TipoDiagnostico.Principal, CertezaDiagnostico.Definitivo),
+            CancellationToken.None);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(CertezaDiagnostico.Definitivo, resultado.Valor!.Certeza);
     }
 }

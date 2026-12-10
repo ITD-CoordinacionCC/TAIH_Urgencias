@@ -31,4 +31,64 @@ public interface IRegistroClinicoRepositorio
         Guid ingresoId,
         RegistroDiagnostico diagnostico,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU12: guarda la nota inicial solo si el ingreso está "En atención" y aún no tiene una.
+    /// Devuelve false si otro médico la registró primero o si el estado cambió.
+    /// </summary>
+    Task<bool> RegistrarNotaInicialAsync(
+        Guid ingresoId,
+        NotaInicialUrgencias nota,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU14: agrega una maniobra de estabilización si el ingreso no está egresado.
+    /// </summary>
+    Task<bool> AgregarManiobraAsync(
+        Guid ingresoId,
+        RegistroManiobraEstabilizacion maniobra,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU17: agrega un procedimiento si el ingreso sigue "En atención".
+    /// </summary>
+    Task<bool> AgregarProcedimientoAsync(
+        Guid ingresoId,
+        RegistroProcedimiento procedimiento,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU15: guarda la solicitud de sangre ANTES de mandarla a Banco (estado PENDIENTE_ENVIO),
+    /// para reintentar con el mismo UID si Banco no responde. False si el ingreso ya fue egresado.
+    /// </summary>
+    Task<bool> AgregarSolicitudSangreAsync(
+        Guid ingresoId,
+        SolicitudSangreEstabilizacion solicitud,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>CU15: Banco aceptó la solicitud; se guarda su folio y su estado.</summary>
+    Task<bool> ConfirmarEnvioSolicitudSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string folioBancoSangre,
+        string estadoBanco,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>CU15: Banco aceptó unidades adicionales; se suman a las solicitadas.</summary>
+    Task<bool> RegistrarAdicionalSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        Guid uidAdicional,
+        int cantidad,
+        string estadoBanco,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>CU15/CU23: guarda el estado y las unidades entregadas que reporta Banco.</summary>
+    Task<bool> ActualizarEstadoSolicitudSangreAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string estadoBanco,
+        int entregadas,
+        DateTimeOffset fechaConsultaUtc,
+        CancellationToken cancellationToken = default);
 }

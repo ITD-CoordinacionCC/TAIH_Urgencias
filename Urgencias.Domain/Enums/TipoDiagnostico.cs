@@ -1,10 +1,10 @@
 namespace Urgencias.Domain.Enums;
 
 /// <summary>
-/// Tipo de diagnóstico registrado en CU13.
+/// Tipo de diagnóstico registrado en CU13 (formato de Expediente Clínico: PRINCIPAL o SECUNDARIO).
 /// </summary>
 public enum TipoDiagnostico
 {
-    Presuntivo = 1,
-    Definitivo = 2
+    Principal = 1,
+    Secundario = 2
 }

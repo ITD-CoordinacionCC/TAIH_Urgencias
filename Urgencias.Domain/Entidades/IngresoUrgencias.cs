@@ -64,6 +64,19 @@ public sealed class IngresoUrgencias
 
     /// <summary>Diagnósticos con el código CIE-10 en campo aparte (CU13). Quirófano los pide en CU24.</summary>
     public List<RegistroDiagnostico> Diagnosticos { get; init; } = [];
+    
+    // Nota inicial, estabilización y procedimientos (CU12, CU14 y CU17)
+    /// <summary>Nota inicial de urgencias (CU12). Solo hay una por ingreso y no se modifica.</summary>
+    public NotaInicialUrgencias? NotaInicial { get; set; }
+
+    /// <summary>Maniobras de estabilización (CU14).</summary>
+    public List<RegistroManiobraEstabilizacion> Maniobras { get; init; } = [];
+
+    /// <summary>Procedimientos médicos realizados (CU17).</summary>
+    public List<RegistroProcedimiento> Procedimientos { get; init; } = [];
+
+    /// <summary>Sangre de estabilización pedida a Banco de Sangre (CU15). CU24 la informa a Quirófano.</summary>
+    public List<SolicitudSangreEstabilizacion> SolicitudesSangre { get; init; } = [];
 
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }

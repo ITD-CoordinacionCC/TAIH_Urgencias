@@ -21,7 +21,11 @@ public sealed class RegistrarDiagnosticoValidator : AbstractValidator<RegistrarD
 
         RuleFor(c => c.Tipo)
             .IsInEnum()
-            .WithMessage("El tipo de diagnóstico debe ser Presuntivo o Definitivo.");
+            .WithMessage("El tipo de diagnóstico debe ser Principal o Secundario.");
+
+        RuleFor(c => c.Certeza)
+            .IsInEnum()
+            .WithMessage("La certeza del diagnóstico debe ser Presuntivo o Definitivo.");
 
         RuleFor(c => c.Observaciones)
             .MaximumLength(500)

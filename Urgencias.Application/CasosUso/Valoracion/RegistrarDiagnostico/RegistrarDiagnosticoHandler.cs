@@ -66,15 +66,27 @@ public sealed class RegistrarDiagnosticoHandler
                 $"El código '{request.CodigoCie10.Trim()}' no existe en el catálogo CIE-10.");
         }
 
+        // Un presuntivo puede confirmarse después como definitivo, pero no se repite con la misma certeza.
         var yaRegistrado = ingreso.Diagnosticos.Exists(d =>
-            d.Tipo == request.Tipo &&
+            d.Certeza == request.Certeza &&
             string.Equals(d.CodigoCie10, diagnosticoCatalogo.Codigo, StringComparison.OrdinalIgnoreCase));
 
         if (yaRegistrado)
         {
             return Resultado<RegistrarDiagnosticoResponse>.Fallo(
                 "DIAGNOSTICO_DUPLICADO",
-                $"El diagnóstico {diagnosticoCatalogo.Codigo} ya está registrado como {request.Tipo} en este folio.");
+                $"El diagnóstico {diagnosticoCatalogo.Codigo} ya está registrado como {request.Certeza} en este folio.");
+        }
+
+        // Solo un principal por certeza: así Expediente y Quirófano saben cuál es el diagnóstico principal.
+        var principalYaRegistrado = request.Tipo == TipoDiagnostico.Principal &&
+            ingreso.Diagnosticos.Exists(d => d.Tipo == TipoDiagnostico.Principal && d.Certeza == request.Certeza);
+
+        if (principalYaRegistrado)
+        {
+            return Resultado<RegistrarDiagnosticoResponse>.Fallo(
+                "DIAGNOSTICO_PRINCIPAL_YA_REGISTRADO",
+                $"Este folio ya tiene un diagnóstico principal {request.Certeza}. Registra este como secundario.");
         }
 
         var registro = new RegistroDiagnostico
@@ -82,6 +94,7 @@ public sealed class RegistrarDiagnosticoHandler
             CodigoCie10 = diagnosticoCatalogo.Codigo,
             DescripcionCie10 = diagnosticoCatalogo.Descripcion,
             Tipo = request.Tipo,
+            Certeza = request.Certeza,
             Observaciones = request.Observaciones?.Trim(),
             RegistradoPor = _usuarioActual.UsuarioId,
             PersonalUuid = _usuarioActual.PersonalUuid,
@@ -103,6 +116,7 @@ public sealed class RegistrarDiagnosticoHandler
             registro.CodigoCie10,
             registro.DescripcionCie10,
             registro.Tipo,
+            registro.Certeza,
             registro.FechaRegistroUtc);
 
         return Resultado<RegistrarDiagnosticoResponse>.Ok(respuesta);
