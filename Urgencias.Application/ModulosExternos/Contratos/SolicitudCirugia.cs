@@ -3,16 +3,16 @@ using Urgencias.Domain.Enums;
 namespace Urgencias.Application.ModulosExternos.Contratos;
 
 /// <summary>
-/// Valores de componenteSangre aceptados por Quirófano en su solicitud de cirugía (contrato URG-QX).
-/// [Pendiente]: Banco de Sangre usa ERITROCITOS/PLAQUETAS; se pidió a Quirófano alinear su catálogo.
+/// Valores de componenteSangre aceptados por Quirófano (contrato URG-QX v3):
+/// se usa el catálogo de Banco de Sangre, el mismo para la cirugía y para sangreEstabilizacion.
 /// </summary>
 public static class CatalogoSangreQuirofano
 {
     public static readonly IReadOnlySet<string> Componentes = new HashSet<string>(StringComparer.Ordinal)
     {
-        "CONCENTRADO_ERITROCITARIO",
+        "ERITROCITOS",
         "PLASMA_FRESCO_CONGELADO",
-        "CONCENTRADO_PLAQUETARIO",
+        "PLAQUETAS",
         "CRIOPRECIPITADO"
     };
 }

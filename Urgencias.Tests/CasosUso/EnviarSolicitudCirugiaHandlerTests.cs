@@ -39,7 +39,7 @@ public sealed class EnviarSolicitudCirugiaHandlerTests
 
     private static EnviarSolicitudCirugiaCommand CrearComando(string folio, bool requiereSangre = false) => new(
         folio, "PRC-001", "Apendicitis aguda", "k35.8", TipoCirugia.Urgente,
-        requiereSangre, requiereSangre ? "CONCENTRADO_ERITROCITARIO" : null, requiereSangre ? 2 : null);
+        requiereSangre, requiereSangre ? "ERITROCITOS" : null, requiereSangre ? 2 : null);
 
     private EnviarSolicitudCirugiaHandler CrearHandler() => new(_repo, _quirofano, _usuario);
 
@@ -157,9 +157,9 @@ public sealed class EnviarSolicitudCirugiaHandlerTests
 
     [Theory]
     [InlineData(true, null, 2)]
-    [InlineData(true, "CONCENTRADO_ERITROCITARIO", null)]
+    [InlineData(true, "ERITROCITOS", null)]
     [InlineData(true, "ERITROCITOS_INVENTADO", 2)]
-    [InlineData(false, "CONCENTRADO_ERITROCITARIO", 2)]
+    [InlineData(false, "ERITROCITOS", 2)]
     public void Validador_SangreIncongruente_EsInvalido(bool requiere, string? componente, int? unidades)
     {
         var comando = new EnviarSolicitudCirugiaCommand(
@@ -214,7 +214,7 @@ public sealed class EnviarSolicitudCirugiaHandlerTests
         var simulado = new QuirofanoClienteSimulado();
         var solicitud = new SolicitudCirugia(
             Guid.NewGuid(), "URG-1", Guid.NewGuid(), MedicoUuid, "PRC-001", "Apendicitis", "K35.8",
-            TipoCirugia.Urgente, 30, false, true, "CONCENTRADO_ERITROCITARIO", null, []);
+            TipoCirugia.Urgente, 30, false, true, "ERITROCITOS", null, []);
 
         var ex = await Assert.ThrowsAsync<HttpRequestException>(() => simulado.EnviarSolicitudCirugiaAsync(solicitud));
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
