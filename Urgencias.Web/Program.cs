@@ -1,6 +1,7 @@
 using Urgencias.Application;
 using Urgencias.Application.Comun.Seguridad;
 using Urgencias.Infrastructure;
+using Urgencias.Web.Despliegue;
 using Urgencias.Web.Middleware;
 using Urgencias.Web.Seguridad;
 
@@ -32,6 +33,8 @@ builder.Services.AddOutputCache(options =>
 builder.Services.AddControllers();
 // Front Razor Pages (Persona C): sesión con cookie a partir del JWT, antiforgery y rechazo por defecto.
 builder.Services.AgregarFrontUrgencias();
+// 3 réplicas detrás de nginx: llaves compartidas para cookies y CSRF (Persona C).
+builder.Services.AgregarLlavesCompartidas(builder.Configuration);
 
 var app = builder.Build();
 
@@ -62,6 +65,9 @@ app.UseOutputCache();
 app.MapControllers()
    .RequireAuthorization(PoliticasSeguridad.AccesoApiUrgencias)
    .RequireRateLimiting(PoliticasSeguridad.RateLimitApiGeneral);
+
+// Salud de la réplica para nginx, Docker y la demo de carga (sin token, sin datos de pacientes).
+app.MapearSalud();
 
 app.MapStaticAssets();
 app.MapRazorPages()

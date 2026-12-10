@@ -14,6 +14,38 @@ x-mongo-nodo: &mongo-nodo
   networks:
     - urgencias-network
 
+# Las 3 réplicas de la API son iguales; solo cambian el nombre y el hostname.
+x-api-replica: &api-replica
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: urgencias-api:latest
+  restart: unless-stopped
+  # Toda la configuración (Mongo, JWT, módulos externos) sale del .env, que no se sube al repo.
+  env_file:
+    - .env
+  environment:
+    # Estas tres ganan sobre el .env: dentro de Docker la API siempre usa los nombres de los nodos.
+    ASPNETCORE_URLS: http://+:5111
+    DataProtection__RutaLlaves: /app/llaves
+    MongoDb__ConnectionString: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0&authSource=admin
+  volumes:
+    # Llaves compartidas: la sesión y el CSRF funcionan aunque nginx cambie de réplica.
+    - llaves_front:/app/llaves
+  depends_on:
+    mongo1:
+      condition: service_healthy
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  # Sin puertos publicados: solo nginx llega a las réplicas.
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: 512m
+  networks:
+    - urgencias-network
+
 services:
   mongo1:
     <<: *mongo-nodo
@@ -68,10 +100,42 @@ services:
     volumes:
       - mongo3_data:/data/db
 
+  urgencias-api1:
+    <<: *api-replica
+    container_name: urgencias-api1
+    hostname: urgencias-api1
+
+  urgencias-api2:
+    <<: *api-replica
+    container_name: urgencias-api2
+    hostname: urgencias-api2
+
+  urgencias-api3:
+    <<: *api-replica
+    container_name: urgencias-api3
+    hostname: urgencias-api3
+
+  # Única entrada: puerto 5111 del contrato. Abierto a la red para que los otros módulos lleguen.
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: urgencias-nginx
+    restart: unless-stopped
+    ports:
+      - "${URGENCIAS_PUERTO:-5111}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - urgencias-api1
+      - urgencias-api2
+      - urgencias-api3
+    networks:
+      - urgencias-network
+
 volumes:
   mongo1_data:
   mongo2_data:
   mongo3_data:
+  llaves_front:
 
 networks:
   urgencias-network:

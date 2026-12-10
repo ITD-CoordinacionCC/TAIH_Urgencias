@@ -34,3 +34,7 @@ body {
   background-color: #fd7e14;
   color: #000;
 }
+/* La lista de errores vacía no se muestra (quitaba un puntito rojo bajo los títulos). */
+.validation-summary-valid {
+  display: none;
+}

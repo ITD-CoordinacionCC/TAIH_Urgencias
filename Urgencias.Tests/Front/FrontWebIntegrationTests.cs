@@ -265,6 +265,20 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     }
 
     [Fact]
+    public async Task Salud_SinToken_RespondeConLaReplicaYSinDatosDePacientes()
+    {
+        var respuesta = await CrearCliente().GetAsync("/salud");
+        var json = await respuesta.Content.ReadAsStringAsync();
+
+        // 200 si MongoDB responde, 503 si no está levantado; nunca pide token ni redirige al login.
+        Assert.True(
+            respuesta.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable,
+            $"Estado inesperado: {(int)respuesta.StatusCode}");
+        Assert.Contains("\"replica\"", json);
+        Assert.DoesNotContain("URG-", json);
+    }
+
+    [Fact]
     public async Task Login_ReturnUrlExterna_NoRedirigeFueraDelSitio()
     {
         var client = CrearCliente();

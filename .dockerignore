@@ -1,0 +1,15 @@
+# Nada de secretos, compilados ni git dentro de la imagen.
+.env
+.env.*
+!.env.example
+.git
+.github
+.vs
+.vscode
+**/bin
+**/obj
+**/*.user
+Urgencias.Tests
+pruebas-carga
+nginx
+docker-compose.yml
