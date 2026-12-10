@@ -101,9 +101,11 @@ public sealed class EnviarSolicitudPisoHandler
     }
 
     /// <summary>
-    /// Convierte los diagnósticos de CU13 al formato de Expediente/Piso.
-    /// [Suposición]: si un código se registró varias veces, cuenta el registro más reciente;
-    /// el PRINCIPAL es el diagnóstico más reciente y los demás son SECUNDARIOS.
+    /// Convierte los diagnósticos de CU13 al formato de Expediente/Piso, respetando lo que marcó el médico.
+    /// - Si un código se registró varias veces, cuenta el registro más reciente.
+    /// - PRINCIPAL: el más reciente marcado como Principal. Si ninguno lo está, el más reciente.
+    ///   Solo se manda un PRINCIPAL; los demás van como SECUNDARIO.
+    /// - La certeza (PRESUNTIVO o DEFINITIVO) se copia tal cual.
     /// </summary>
     public static IReadOnlyList<DiagnosticoContrato> ConvertirDiagnosticos(IEnumerable<RegistroDiagnostico> registros)
     {
@@ -114,12 +116,20 @@ public sealed class EnviarSolicitudPisoHandler
             .OrderByDescending(d => d.FechaRegistroUtc)
             .ToList();
 
+        if (vigentes.Count == 0)
+        {
+            return [];
+        }
+
+        var principal = vigentes.FirstOrDefault(d => d.Tipo == TipoDiagnostico.Principal) ?? vigentes[0];
+
         return vigentes
-            .Select((d, i) => new DiagnosticoContrato(
+            .OrderByDescending(d => ReferenceEquals(d, principal))
+            .Select(d => new DiagnosticoContrato(
                 d.CodigoCie10.Trim().ToUpperInvariant(),
                 d.DescripcionCie10,
-                i == 0 ? "PRINCIPAL" : "SECUNDARIO",
-                d.Tipo == TipoDiagnostico.Definitivo ? "DEFINITIVO" : "PRESUNTIVO"))
+                ReferenceEquals(d, principal) ? "PRINCIPAL" : "SECUNDARIO",
+                d.Certeza == CertezaDiagnostico.Definitivo ? "DEFINITIVO" : "PRESUNTIVO"))
             .ToList();
     }
 

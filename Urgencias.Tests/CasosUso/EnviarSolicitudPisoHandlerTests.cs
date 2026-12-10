@@ -29,11 +29,12 @@ public sealed class EnviarSolicitudPisoHandlerTests
         _usuario.PersonalUuid.Returns(MedicoUuid);
     }
 
-    private static RegistroDiagnostico Dx(string cie, TipoDiagnostico tipo, int minutos) => new()
+    private static RegistroDiagnostico Dx(string cie, TipoDiagnostico tipo, CertezaDiagnostico certeza, int minutos) => new()
     {
         CodigoCie10 = cie,
         DescripcionCie10 = $"Descripción {cie}",
         Tipo = tipo,
+        Certeza = certeza,
         RegistradoPor = "medico",
         FechaRegistroUtc = Base.AddMinutes(minutos)
     };
@@ -51,7 +52,7 @@ public sealed class EnviarSolicitudPisoHandlerTests
 
         if (conDiagnostico)
         {
-            ingreso.Diagnosticos.Add(Dx("J18.9", TipoDiagnostico.Presuntivo, 0));
+            ingreso.Diagnosticos.Add(Dx("J18.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo, 0));
         }
 
         return ingreso;
@@ -193,13 +194,13 @@ public sealed class EnviarSolicitudPisoHandlerTests
     }
 
     [Fact]
-    public void ConvertirDiagnosticos_ElMasRecienteEsPrincipalYSeQuitanRepetidos()
+    public void ConvertirDiagnosticos_RespetaElPrincipalDelMedicoYQuitaRepetidos()
     {
         var registros = new[]
         {
-            Dx("J18.9", TipoDiagnostico.Presuntivo, 0),
-            Dx("E11.9", TipoDiagnostico.Definitivo, 5),
-            Dx("j18.9", TipoDiagnostico.Definitivo, 10)
+            Dx("J18.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo, 0),
+            Dx("E11.9", TipoDiagnostico.Secundario, CertezaDiagnostico.Definitivo, 5),
+            Dx("j18.9", TipoDiagnostico.Principal, CertezaDiagnostico.Definitivo, 10)
         };
 
         var lista = EnviarSolicitudPisoHandler.ConvertirDiagnosticos(registros);
@@ -210,6 +211,38 @@ public sealed class EnviarSolicitudPisoHandlerTests
         Assert.Equal("DEFINITIVO", lista[0].Certeza);
         Assert.Equal("E11.9", lista[1].CodigoCie10);
         Assert.Equal("SECUNDARIO", lista[1].Tipo);
+        Assert.Equal("DEFINITIVO", lista[1].Certeza);
+    }
+
+    [Fact]
+    public void ConvertirDiagnosticos_SinPrincipalMarcado_ElMasRecienteEsPrincipalYSoloHayUno()
+    {
+        var registros = new[]
+        {
+            Dx("E11.9", TipoDiagnostico.Secundario, CertezaDiagnostico.Definitivo, 0),
+            Dx("I10", TipoDiagnostico.Secundario, CertezaDiagnostico.Presuntivo, 5)
+        };
+
+        var lista = EnviarSolicitudPisoHandler.ConvertirDiagnosticos(registros);
+
+        Assert.Equal("I10", lista[0].CodigoCie10);
+        Assert.Equal("PRINCIPAL", lista[0].Tipo);
+        Assert.Single(lista, d => d.Tipo == "PRINCIPAL");
+    }
+
+    [Fact]
+    public void ConvertirDiagnosticos_DosMarcadosComoPrincipal_SoloSeMandaUnPrincipal()
+    {
+        var registros = new[]
+        {
+            Dx("J18.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo, 0),
+            Dx("A41.9", TipoDiagnostico.Principal, CertezaDiagnostico.Presuntivo, 5)
+        };
+
+        var lista = EnviarSolicitudPisoHandler.ConvertirDiagnosticos(registros);
+
+        Assert.Equal("A41.9", lista[0].CodigoCie10);
+        Assert.Single(lista, d => d.Tipo == "PRINCIPAL");
     }
 
     [Fact]
