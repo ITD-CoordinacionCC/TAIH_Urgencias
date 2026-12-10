@@ -3,7 +3,6 @@ using Urgencias.Application.Comun.Seguridad;
 using Urgencias.Infrastructure;
 using Urgencias.Web.Middleware;
 using Urgencias.Web.Seguridad;
-using Urgencias.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,8 +30,8 @@ builder.Services.AddOutputCache(options =>
     options.AddPolicy(PoliticaCacheTablero.Nombre, new PoliticaCacheTablero());
 });
 builder.Services.AddControllers();
-builder.Services.AddRazorPages();
-builder.Services.AddScoped<ITableroProvider, TableroDeEjemplo>();
+// Front Razor Pages (Persona C): sesión con cookie a partir del JWT, antiforgery y rechazo por defecto.
+builder.Services.AgregarFrontUrgencias();
 
 var app = builder.Build();
 

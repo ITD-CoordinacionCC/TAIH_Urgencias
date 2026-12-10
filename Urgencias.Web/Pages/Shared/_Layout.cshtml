@@ -1,34 +1,52 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using Urgencias.Web.Front
+@{
+    var conSesion = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Urgencias.Web</title>
-    <script type="importmap"></script>
+    <title>@ViewData["Title"] - Urgencias</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Urgencias.Web.styles.css" asp-append-version="true" />
 </head>
 <body>
     <header>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-3">
-        <div class="container">
-            <a class="navbar-brand" asp-area="" asp-page="/Index">Urgencias</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Mostrar u ocultar el menú">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="menu">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Index">Tablero de espera</a></li>
-                    <li class="nav-item"><a class="nav-link disabled" aria-disabled="true">Consultorios</a></li>
-                    <li class="nav-item"><a class="nav-link disabled" aria-disabled="true">Ingreso</a></li>
-                    <li class="nav-item"><a class="nav-link disabled" aria-disabled="true">Atención</a></li>
-                </ul>
-                <span class="navbar-text">Hospitalin TAI</span>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-3">
+            <div class="container">
+                <a class="navbar-brand" asp-area="" asp-page="/Index">Urgencias</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Mostrar u ocultar el menú">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="menu">
+                    @if (conSesion)
+                    {
+                        <ul class="navbar-nav me-auto">
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Index">Tablero de espera</a></li>
+                            @if (SesionFront.EsMedico(User))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Quirofano/Solicitar">Solicitar cirugía</a></li>
+                            }
+                            @if (SesionFront.EsPersonalClinico(User))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Quirofano/Estado">Estado de cirugía</a></li>
+                            }
+                        </ul>
+                        <span class="navbar-text me-3">@SesionFront.Nombre(User) · @SesionFront.Rol(User)</span>
+                        <form method="post" asp-page="/Login" asp-page-handler="Salir" class="d-flex">
+                            <button type="submit" class="btn btn-sm btn-outline-light">Salir</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="navbar-text ms-auto">Hospitalin TAI</span>
+                    }
+                </div>
             </div>
-        </div>
-    </nav>
-</header>
+        </nav>
+    </header>
     <div class="container">
         <main role="main" class="pb-3">
             @RenderBody()
@@ -37,7 +55,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - Urgencias.Web - <a asp-area="" asp-page="/Privacy">Privacy</a>
+            &copy; 2026 - Urgencias · Hospitalin TAI (ISSSTE)
         </div>
     </footer>
 

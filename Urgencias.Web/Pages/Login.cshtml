@@ -1,0 +1,51 @@
+@page
+@using Urgencias.Domain.Constantes
+@model LoginModel
+@{
+    ViewData["Title"] = "Iniciar sesión";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Iniciar sesión</h1>
+
+        @if (Model.UsuarioConSesion is not null)
+        {
+            <div class="alert alert-warning">
+                Ya tienes sesión como <strong>@Model.UsuarioConSesion</strong>, pero tu rol no tiene permiso para la página que intentaste abrir.
+            </div>
+        }
+
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5 card-title">Con el token de Seguridad Informática</h2>
+                <form method="post" asp-page-handler="Token">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div class="mb-3">
+                        <label asp-for="Token" class="form-label">Token (JWT)</label>
+                        <textarea asp-for="Token" class="form-control font-monospace" rows="4" autocomplete="off" spellcheck="false" maxlength="8192" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Entrar</button>
+                </form>
+            </div>
+        </div>
+
+        @if (Model.PermitirAccesoDesarrollo)
+        {
+            <div class="card border-warning">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Acceso de prueba (solo Development)</h2>
+                    <p class="text-muted small mb-3">No existe cuando la API corre en producción. Sirve para la demostración mientras Seguridad Informática emite los tokens.</p>
+                    <form method="post" asp-page-handler="Desarrollo" class="d-flex flex-wrap gap-2">
+                        <input type="hidden" asp-for="ReturnUrl" />
+                        <button type="submit" name="rol" value="@RolesUrgencias.Recepcionista" class="btn btn-outline-secondary">Recepción</button>
+                        <button type="submit" name="rol" value="@RolesUrgencias.Enfermeria" class="btn btn-outline-secondary">Enfermería</button>
+                        <button type="submit" name="rol" value="@RolesUrgencias.Medico" class="btn btn-outline-secondary">Médico</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

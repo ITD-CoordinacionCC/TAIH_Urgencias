@@ -1,0 +1,68 @@
+@page
+@model EstadoModel
+@{
+    ViewData["Title"] = "Estado de cirugía";
+}
+
+<h1 class="h3 mb-3">Estado de una solicitud de cirugía</h1>
+
+<form method="get" class="d-flex flex-wrap gap-2 mb-4">
+    <label for="folio" class="visually-hidden">Folio de Quirófano</label>
+    <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace w-auto" maxlength="30" placeholder="QX-SOL-2026-000045" required />
+    <button type="submit" class="btn btn-primary">Consultar</button>
+</form>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (Model.Solicitud is { } s)
+{
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h5 card-title font-monospace">@s.FolioSolicitud</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Estado</dt>
+                <dd class="col-sm-8"><span class="badge @ClaseEstado(s.Estado)">@s.Estado</span></dd>
+
+                @if (!string.IsNullOrWhiteSpace(s.FolioReferencia))
+                {
+                    <dt class="col-sm-4">Folio de Urgencias</dt>
+                    <dd class="col-sm-8 font-monospace">@s.FolioReferencia</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(s.MotivoRechazo))
+                {
+                    <dt class="col-sm-4">Motivo</dt>
+                    <dd class="col-sm-8">@s.MotivoRechazo</dd>
+                }
+
+                @if (s.Cirugia is { } c)
+                {
+                    <dt class="col-sm-4">Cirugía</dt>
+                    <dd class="col-sm-8 font-monospace">@c.FolioCirugia (@c.Estado)</dd>
+                    <dt class="col-sm-4">Sala</dt>
+                    <dd class="col-sm-8">@(c.ClaveSala ?? "Por asignar")</dd>
+                    <dt class="col-sm-4">Horario</dt>
+                    <dd class="col-sm-8">@c.InicioProgramado?.ToString("dd/MM/yyyy HH:mm") – @c.FinProgramado?.ToString("HH:mm")</dd>
+                }
+                else
+                {
+                    <dt class="col-sm-4">Cirugía</dt>
+                    <dd class="col-sm-8 text-muted">Aún no programada</dd>
+                }
+            </dl>
+        </div>
+    </div>
+    <p class="text-muted small mt-2">Quirófano no envía avisos: vuelve a consultar para ver cambios. Para cancelar, avisa al jefe de quirófano.</p>
+}
+
+@functions {
+    static string ClaseEstado(string estado) => estado switch
+    {
+        "PROGRAMADA" => "text-bg-success",
+        "RECHAZADA" or "CANCELADA" => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+}

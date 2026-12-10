@@ -1,0 +1,70 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Urgencias.Domain.Constantes;
+
+namespace Urgencias.Web.Seguridad;
+
+/// <summary>
+/// Seguridad del front Razor Pages (Persona C):
+/// - Sesión con cookie HttpOnly + SameSite=Strict, creada a partir del JWT de Seguridad Informática.
+/// - Antiforgery (CSRF) en todos los formularios POST (Razor Pages lo valida automáticamente).
+/// - Rechazo por defecto: toda página exige un rol válido de Urgencias, salvo Login, Error y Privacy.
+/// La API /api sigue usando solo JWT Bearer (sin cookie), así que no es vulnerable a CSRF.
+/// </summary>
+public static class FrontSeguridadExtensions
+{
+    public const string EsquemaFront = "UrgenciasFront";
+    public const string PoliticaFront = "FrontUrgencias";
+    public const string PoliticaFrontMedico = "FrontUrgenciasMedico";
+
+    public static IServiceCollection AgregarFrontUrgencias(this IServiceCollection services)
+    {
+        services.AddAuthentication()
+            .AddCookie(EsquemaFront, options =>
+            {
+                options.Cookie.Name = "urg_sesion";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.LoginPath = "/Login";
+                options.AccessDeniedPath = "/Login";
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
+                options.SlidingExpiration = false;
+            });
+
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy(PoliticaFront, policy =>
+            {
+                policy.AddAuthenticationSchemes(EsquemaFront);
+                policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAccesoPermitidoEnUrgencias(ctx.User));
+            });
+
+            options.AddPolicy(PoliticaFrontMedico, policy =>
+            {
+                policy.AddAuthenticationSchemes(EsquemaFront);
+                policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(ctx.User, RolesUrgencias.Medico));
+            });
+        });
+
+        services.AddAntiforgery(options =>
+        {
+            options.Cookie.Name = "urg_csrf";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+
+        services.AddRazorPages(options =>
+        {
+            options.Conventions.AuthorizeFolder("/", PoliticaFront);
+            options.Conventions.AuthorizePage("/Quirofano/Solicitar", PoliticaFrontMedico);
+            options.Conventions.AllowAnonymousToPage("/Login");
+            options.Conventions.AllowAnonymousToPage("/Error");
+            options.Conventions.AllowAnonymousToPage("/Privacy");
+        });
+
+        services.AddScoped<ValidadorTokenFront>();
+
+        return services;
+    }
+}

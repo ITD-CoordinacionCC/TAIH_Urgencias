@@ -1,8 +1,10 @@
-﻿@page
-@using Urgencias.Web.Models
+@page
+@using Urgencias.Domain.Enums
+@using Urgencias.Web.Front
 @model IndexModel
 @{
     ViewData["Title"] = "Tablero de espera";
+    var esMedico = SesionFront.EsMedico(User);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
@@ -10,18 +12,24 @@
     <form method="get" class="d-flex gap-2">
         <select name="estado" class="form-select" aria-label="Filtrar por estado">
             <option value="">Todos los estados</option>
-            @foreach (var e in EstadosIngreso.Todos)
+            @foreach (var e in Enum.GetValues<EstadoIngresoUrgencias>().Where(e => e != EstadoIngresoUrgencias.Egresado))
             {
-                <option value="@e" selected="@(e == Model.Estado)">@e</option>
+                <option value="@e" selected="@(e == Model.Estado)">@FormatoEstado(e)</option>
             }
         </select>
         <button type="submit" class="btn btn-primary">Filtrar</button>
+        <a asp-page="/Index" asp-route-estado="@Model.Estado" class="btn btn-outline-secondary">Actualizar</a>
     </form>
 </div>
 
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+}
+
 @if (!Model.Pacientes.Any())
 {
-    <div class="alert alert-info">No hay pacientes con ese filtro.</div>
+    <div class="alert alert-info">No hay pacientes en espera con ese filtro.</div>
 }
 else
 {
@@ -34,21 +42,45 @@ else
                     <th>Paciente</th>
                     <th>Motivo</th>
                     <th>Consultorio</th>
+                    <th>Médico</th>
                     <th>Estado</th>
                     <th>Espera</th>
+                    @if (esMedico)
+                    {
+                        <th><span class="visually-hidden">Acciones</span></th>
+                    }
                 </tr>
             </thead>
             <tbody>
                 @foreach (var p in Model.Pacientes)
                 {
-                    <tr>
-                        <td><span class="badge @ClasePrioridad(p.Prioridad)">@p.Prioridad</span></td>
-                        <td>@p.Folio</td>
-                        <td>@p.Nombre</td>
-                        <td>@p.Motivo</td>
-                        <td>@(p.Consultorio ?? "Sin asignar")</td>
-                        <td>@p.Estado</td>
-                        <td>@FormatoEspera(p.TiempoEspera)</td>
+                    <tr class="@(p.AlertaRojaActiva ? "table-danger" : null)">
+                        <td>
+                            <span class="badge @ClasePrioridad(p.Prioridad)">@(p.Prioridad?.ToString() ?? "Sin clasificar")</span>
+                            @if (p.AlertaRojaActiva)
+                            {
+                                <span class="badge text-bg-danger ms-1">Alerta roja</span>
+                            }
+                        </td>
+                        <td class="font-monospace small">@p.Folio</td>
+                        <td>
+                            @p.NombrePaciente
+                            @if (p.EsNoIdentificado)
+                            {
+                                <span class="badge text-bg-secondary ms-1">No identificado</span>
+                            }
+                        </td>
+                        <td>@p.MotivoConsulta</td>
+                        <td>@(p.ConsultorioAsignado ?? "Sin asignar")</td>
+                        <td>@(p.MedicoAsignado ?? "—")</td>
+                        <td>@p.EstadoDescripcion</td>
+                        <td>@FormatoEspera(p.MinutosEspera)</td>
+                        @if (esMedico)
+                        {
+                            <td>
+                                <a asp-page="/Quirofano/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -57,15 +89,24 @@ else
 }
 
 @functions {
-    static string ClasePrioridad(Prioridad p) => p switch
+    static string ClasePrioridad(PrioridadTriage? p) => p switch
     {
-        Prioridad.Rojo => "text-bg-danger",
-        Prioridad.Naranja => "text-bg-orange",
-        Prioridad.Amarillo => "text-bg-warning",
-        Prioridad.Verde => "text-bg-success",
-        _ => "text-bg-primary"
+        PrioridadTriage.Rojo => "text-bg-danger",
+        PrioridadTriage.Naranja => "text-bg-orange",
+        PrioridadTriage.Amarillo => "text-bg-warning",
+        PrioridadTriage.Verde => "text-bg-success",
+        PrioridadTriage.Azul => "text-bg-primary",
+        _ => "text-bg-light border"
     };
 
-    static string FormatoEspera(TimeSpan t) =>
-        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{(int)t.TotalMinutes} min";
+    static string FormatoEstado(EstadoIngresoUrgencias e) => e switch
+    {
+        EstadoIngresoUrgencias.EnEsperaDeTriage => "En espera de triage",
+        EstadoIngresoUrgencias.EnEsperaDeAtencion => "En espera de atención",
+        EstadoIngresoUrgencias.EnAtencion => "En atención",
+        _ => e.ToString()
+    };
+
+    static string FormatoEspera(int minutos) =>
+        minutos >= 60 ? $"{minutos / 60} h {minutos % 60} min" : $"{minutos} min";
 }

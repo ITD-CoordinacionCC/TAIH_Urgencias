@@ -2,7 +2,7 @@ namespace Urgencias.Web.Middleware;
 
 /// <summary>
 /// Agrega cabeceras defensivas básicas en todas las respuestas HTTP
-/// (complementa la futura Content-Security-Policy de Persona C sin romper Bootstrap).
+/// (incluye la Content-Security-Policy del front de Persona C).
 /// </summary>
 public sealed class CabecerasSeguridadMiddleware
 {
@@ -21,6 +21,12 @@ public sealed class CabecerasSeguridadMiddleware
             headers.TryAdd("X-Content-Type-Options", "nosniff");
             headers.TryAdd("X-Frame-Options", "DENY");
             headers.TryAdd("Referrer-Policy", "no-referrer");
+            // Content-Security-Policy (Persona C): solo recursos propios, sin scripts ni estilos en línea.
+            // Bloquea XSS aunque algún texto llegara a colarse sin codificar. Bootstrap funciona porque es local.
+            headers.TryAdd(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+                "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
             headers.Remove("X-Powered-By");
             return Task.CompletedTask;
         });
