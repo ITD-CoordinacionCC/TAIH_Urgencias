@@ -58,6 +58,7 @@ public static class FrontSeguridadExtensions
         {
             options.Conventions.AuthorizeFolder("/", PoliticaFront);
             options.Conventions.AuthorizePage("/Quirofano/Solicitar", PoliticaFrontMedico);
+            options.Conventions.AuthorizePage("/Piso/Solicitar", PoliticaFrontMedico);
             options.Conventions.AllowAnonymousToPage("/Login");
             options.Conventions.AllowAnonymousToPage("/Error");
             options.Conventions.AllowAnonymousToPage("/Privacy");

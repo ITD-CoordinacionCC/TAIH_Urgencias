@@ -78,7 +78,10 @@ else
                         @if (esMedico)
                         {
                             <td>
-                                <a asp-page="/Quirofano/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
+                                <div class="d-flex gap-1">
+                                    <a asp-page="/Quirofano/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
+                                    <a asp-page="/Piso/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-secondary">Enviar a piso</a>
+                                </div>
                             </td>
                         }
                     </tr>

@@ -1,0 +1,63 @@
+@page
+@model EstadoModel
+@{
+    ViewData["Title"] = "Estado en piso";
+}
+
+<h1 class="h3 mb-3">Estado de una solicitud a Piso</h1>
+
+<form method="get" class="d-flex flex-wrap gap-2 mb-4">
+    <label for="folio" class="visually-hidden">Folio de Piso</label>
+    <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace w-auto" maxlength="30" placeholder="HOS-SOL-2026-000012" required />
+    <button type="submit" class="btn btn-primary">Consultar</button>
+</form>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (Model.Solicitud is { } s)
+{
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h5 card-title font-monospace">@s.FolioSolicitud</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Estado</dt>
+                <dd class="col-sm-8"><span class="badge @ClaseEstado(s.Estado)">@s.Estado</span></dd>
+
+                @if (!string.IsNullOrWhiteSpace(s.FolioReferencia))
+                {
+                    <dt class="col-sm-4">Folio de Urgencias</dt>
+                    <dd class="col-sm-8 font-monospace">@s.FolioReferencia</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(s.MotivoRechazo))
+                {
+                    <dt class="col-sm-4">Motivo</dt>
+                    <dd class="col-sm-8">@s.MotivoRechazo</dd>
+                }
+
+                <dt class="col-sm-4">Cama</dt>
+                @if (s.Cama is { } c)
+                {
+                    <dd class="col-sm-8">@c.ClaveCama @(c.Servicio is null ? null : $"({c.Servicio})")</dd>
+                }
+                else
+                {
+                    <dd class="col-sm-8 text-muted">Aún sin asignar</dd>
+                }
+            </dl>
+        </div>
+    </div>
+    <p class="text-muted small mt-2">Piso no envía avisos: vuelve a consultar para ver cambios.</p>
+}
+
+@functions {
+    static string ClaseEstado(string estado) => estado switch
+    {
+        "CAMA_ASIGNADA" or "ACEPTADA" => "text-bg-success",
+        "RECHAZADA" or "CANCELADA" => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+}

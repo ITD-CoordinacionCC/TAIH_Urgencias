@@ -28,10 +28,12 @@
                             @if (SesionFront.EsMedico(User))
                             {
                                 <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Quirofano/Solicitar">Solicitar cirugía</a></li>
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Piso/Solicitar">Enviar a piso</a></li>
                             }
                             @if (SesionFront.EsPersonalClinico(User))
                             {
                                 <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Quirofano/Estado">Estado de cirugía</a></li>
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Piso/Estado">Estado en piso</a></li>
                             }
                         </ul>
                         <span class="navbar-text me-3">@SesionFront.Nombre(User) · @SesionFront.Rol(User)</span>
