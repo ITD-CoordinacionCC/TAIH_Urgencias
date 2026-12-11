@@ -119,7 +119,7 @@ public sealed class SangreCasosBordeHandlerTests
         Assert.Equal("BANCO_RECHAZO_ADICIONALES", resultado.CodigoError);
         Assert.Equal(2, solicitud.Solicitadas);
         await _registroClinico.DidNotReceiveWithAnyArgs()
-            .RegistrarAdicionalSangreAsync(default, default, default, default, default!, default);
+            .RegistrarAdicionalSangreAsync(Guid.Empty, Guid.Empty, Guid.Empty, default, default!, default);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class SangreCasosBordeHandlerTests
 
         Assert.Equal("SOLICITUD_SANGRE_NO_ENCONTRADA", resultado.CodigoError);
         await _registroClinico.DidNotReceiveWithAnyArgs()
-            .ActualizarEstadoSolicitudSangreAsync(default, default, default!, default, default, default);
+            .ActualizarEstadoSolicitudSangreAsync(Guid.Empty, Guid.Empty, default!, default, default, default);
     }
 
     [Fact]

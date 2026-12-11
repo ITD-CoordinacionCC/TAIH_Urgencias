@@ -91,7 +91,7 @@ public sealed class ConsultasModulosExternosHandlerTests
 
     // ---------- Disponibilidad de sangre (lee de las réplicas secundarias) ----------
 
-    private IngresoUrgencias IngresoConTipoSanguineo()
+    private void IngresoConTipoSanguineo()
     {
         var ingreso = new IngresoUrgencias
         {
@@ -102,7 +102,6 @@ public sealed class ConsultasModulosExternosHandlerTests
             Estado = EstadoIngresoUrgencias.EnAtencion
         };
         _ingresos.ObtenerPorFolioLecturaAsync(Folio, Arg.Any<CancellationToken>()).Returns(ingreso);
-        return ingreso;
     }
 
     [Fact]
