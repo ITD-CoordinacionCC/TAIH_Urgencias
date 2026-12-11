@@ -278,6 +278,55 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
         Assert.DoesNotContain("URG-", json);
     }
 
+    [Theory]
+    [InlineData("/Recepcion/Registrar", RolesUrgencias.Enfermeria)]
+    [InlineData("/Recepcion/Registrar", RolesUrgencias.Medico)]
+    [InlineData("/Triage/Clasificar", RolesUrgencias.Recepcionista)]
+    [InlineData("/Valoracion/Atender", RolesUrgencias.Enfermeria)]
+    [InlineData("/Valoracion/Atender", RolesUrgencias.Recepcionista)]
+    public async Task PantallaDeOtroRol_SeNiega(string pagina, string rol)
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, rol);
+
+        var respuesta = await client.GetAsync(pagina);
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Contains("/Login", respuesta.Headers.Location!.ToString());
+    }
+
+    [Theory]
+    [InlineData("/Recepcion/Registrar", RolesUrgencias.Recepcionista, "Paciente no identificado")]
+    [InlineData("/Triage/Clasificar?folio=URG-20261210-40000001", RolesUrgencias.Enfermeria, "Signos vitales")]
+    [InlineData("/Triage/Clasificar?folio=URG-20261210-40000001", RolesUrgencias.Medico, "Signos vitales")]
+    [InlineData("/Valoracion/Atender?folio=URG-20261210-40000001", RolesUrgencias.Medico, "Diagnóstico CIE-10")]
+    public async Task PantallaDeSuRol_Abre(string pagina, string rol, string textoEsperado)
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, rol);
+
+        var respuesta = await client.GetAsync(pagina);
+        var html = WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains(textoEsperado, html);
+    }
+
+    [Fact]
+    public async Task Recepcion_RegistrarSinAntiforgery_SeRechaza()
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, RolesUrgencias.Recepcionista);
+
+        var respuesta = await client.PostAsync("/Recepcion/Registrar?handler=NoIdentificado", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["NoIdentificado.MotivoConsulta"] = "Inconsciente",
+            ["NoIdentificado.DescripcionFisica"] = "Hombre adulto"
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
     [Fact]
     public async Task Login_ReturnUrlExterna_NoRedirigeFueraDelSitio()
     {

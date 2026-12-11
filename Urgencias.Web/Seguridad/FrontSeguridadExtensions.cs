@@ -15,6 +15,8 @@ public static class FrontSeguridadExtensions
     public const string EsquemaFront = "UrgenciasFront";
     public const string PoliticaFront = "FrontUrgencias";
     public const string PoliticaFrontMedico = "FrontUrgenciasMedico";
+    public const string PoliticaFrontRecepcion = "FrontUrgenciasRecepcion";
+    public const string PoliticaFrontTriage = "FrontUrgenciasTriage";
 
     public static IServiceCollection AgregarFrontUrgencias(this IServiceCollection services)
     {
@@ -44,6 +46,19 @@ public static class FrontSeguridadExtensions
                 policy.AddAuthenticationSchemes(EsquemaFront);
                 policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(ctx.User, RolesUrgencias.Medico));
             });
+
+            options.AddPolicy(PoliticaFrontRecepcion, policy =>
+            {
+                policy.AddAuthenticationSchemes(EsquemaFront);
+                policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(ctx.User, RolesUrgencias.Recepcionista));
+            });
+
+            options.AddPolicy(PoliticaFrontTriage, policy =>
+            {
+                policy.AddAuthenticationSchemes(EsquemaFront);
+                policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(
+                    ctx.User, RolesUrgencias.Enfermeria, RolesUrgencias.Medico));
+            });
         });
 
         services.AddAntiforgery(options =>
@@ -59,6 +74,9 @@ public static class FrontSeguridadExtensions
             options.Conventions.AuthorizeFolder("/", PoliticaFront);
             options.Conventions.AuthorizePage("/Quirofano/Solicitar", PoliticaFrontMedico);
             options.Conventions.AuthorizePage("/Piso/Solicitar", PoliticaFrontMedico);
+            options.Conventions.AuthorizeFolder("/Recepcion", PoliticaFrontRecepcion);
+            options.Conventions.AuthorizeFolder("/Triage", PoliticaFrontTriage);
+            options.Conventions.AuthorizeFolder("/Valoracion", PoliticaFrontMedico);
             options.Conventions.AllowAnonymousToPage("/Login");
             options.Conventions.AllowAnonymousToPage("/Error");
             options.Conventions.AllowAnonymousToPage("/Privacy");

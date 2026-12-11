@@ -25,6 +25,10 @@
                     {
                         <ul class="navbar-nav me-auto">
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Index">Tablero de espera</a></li>
+                            @if (SesionFront.EsRecepcion(User))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Recepcion/Registrar">Registrar paciente</a></li>
+                            }
                             @if (SesionFront.EsMedico(User))
                             {
                                 <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Quirofano/Solicitar">Solicitar cirugía</a></li>

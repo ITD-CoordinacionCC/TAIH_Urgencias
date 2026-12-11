@@ -1,0 +1,119 @@
+@page
+@using Urgencias.Domain.Enums
+@model AtenderModel
+@{
+    ViewData["Title"] = "Valoración médica";
+}
+
+<h1 class="h3 mb-1">Valoración médica</h1>
+<p class="text-muted mb-3">Inicia la valoración y registra los diagnósticos CIE-10. Con al menos uno ya puedes enviar a piso o pedir cirugía.</p>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (Model.Aviso is { } aviso)
+{
+    <div class="alert alert-info" role="status">@aviso</div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5 card-title">1. Iniciar valoración</h2>
+        <form method="post" asp-page-handler="Iniciar" class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label asp-for="Folio" class="form-label">Folio de ingreso</label>
+                <input asp-for="Folio" class="form-control font-monospace" maxlength="50" required />
+            </div>
+            <button type="submit" class="btn btn-success">Iniciar valoración</button>
+        </form>
+
+        @if (Model.Valoracion is { } v)
+        {
+            <dl class="row mt-3 mb-0 small">
+                <dt class="col-sm-3">Médico</dt>
+                <dd class="col-sm-9">@v.MedicoNombre</dd>
+                <dt class="col-sm-3">Alergias</dt>
+                <dd class="col-sm-9">@(v.Alergias.Any() ? string.Join(", ", v.Alergias) : "Sin alergias registradas")</dd>
+                <dt class="col-sm-3">Enfermedades crónicas</dt>
+                <dd class="col-sm-9">@(v.AntecedentesCronicos.Any() ? string.Join(", ", v.AntecedentesCronicos) : "Ninguna registrada")</dd>
+                <dt class="col-sm-3">Tipo de sangre</dt>
+                <dd class="col-sm-9">@(v.GrupoSanguineo is null ? "No disponible" : $"{v.GrupoSanguineo} {v.FactorRh}")</dd>
+                @if (!v.AntecedentesConsultados)
+                {
+                    <dd class="col-12 text-warning">Expediente Clínico no respondió; los antecedentes pueden estar incompletos.</dd>
+                }
+            </dl>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h2 class="h5 card-title">2. Diagnóstico CIE-10</h2>
+
+        @if (Model.DiagnosticoRegistrado is { } d)
+        {
+            <div class="alert alert-success" role="status">
+                Registrado: <strong class="font-monospace">@d.CodigoCie10</strong> @d.DescripcionCie10 (@d.Tipo, @d.Certeza).
+                <div class="mt-2 d-flex flex-wrap gap-2">
+                    <a asp-page="/Piso/Solicitar" asp-route-folio="@d.Folio" class="btn btn-sm btn-outline-secondary">Enviar a piso</a>
+                    <a asp-page="/Quirofano/Solicitar" asp-route-folio="@d.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
+                </div>
+            </div>
+        }
+
+        <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+            <input type="hidden" name="folio" value="@Model.Folio" />
+            <label for="buscar" class="visually-hidden">Buscar en CIE-10</label>
+            <input id="buscar" name="buscar" value="@Model.Buscar" class="form-control w-auto" maxlength="60" placeholder="infarto, I21, neumonía…" />
+            <button type="submit" class="btn btn-outline-primary">Buscar</button>
+        </form>
+
+        @if (Model.Resultados.Any())
+        {
+            <div class="list-group mb-3">
+                @foreach (var r in Model.Resultados)
+                {
+                    <a class="list-group-item list-group-item-action" asp-page="/Valoracion/Atender" asp-route-folio="@Model.Folio" asp-route-codigo="@r.Codigo">
+                        <span class="font-monospace me-2">@r.Codigo</span>@r.Descripcion
+                    </a>
+                }
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.Buscar) && ViewData.ModelState.IsValid)
+        {
+            <p class="text-muted small">Sin resultados para "@Model.Buscar".</p>
+        }
+
+        <form method="post" asp-page-handler="Diagnostico" class="row g-3">
+            <input type="hidden" asp-for="Folio" />
+            <div class="col-md-3">
+                <label asp-for="Codigo" class="form-label">Código CIE-10</label>
+                <input asp-for="Codigo" class="form-control font-monospace text-uppercase" maxlength="10" required />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Tipo" class="form-label">Tipo</label>
+                <select asp-for="Tipo" class="form-select">
+                    <option value="@TipoDiagnostico.Principal">Principal</option>
+                    <option value="@TipoDiagnostico.Secundario">Secundario</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Certeza" class="form-label">Certeza</label>
+                <select asp-for="Certeza" class="form-select">
+                    <option value="@CertezaDiagnostico.Presuntivo">Presuntivo</option>
+                    <option value="@CertezaDiagnostico.Definitivo">Definitivo</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label asp-for="Observaciones" class="form-label">Observaciones</label>
+                <input asp-for="Observaciones" class="form-control" maxlength="500" />
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Registrar diagnóstico</button>
+            </div>
+        </form>
+    </div>
+</div>

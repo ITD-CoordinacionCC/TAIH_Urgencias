@@ -1,0 +1,121 @@
+@page
+@using Urgencias.Domain.Enums
+@model ClasificarModel
+@{
+    ViewData["Title"] = "Triage";
+    var prioridades = new[]
+    {
+        (PrioridadTriage.Rojo, "Rojo · Reanimación inmediata", "danger"),
+        (PrioridadTriage.Naranja, "Naranja · Muy urgente", "orange"),
+        (PrioridadTriage.Amarillo, "Amarillo · Urgente", "warning"),
+        (PrioridadTriage.Verde, "Verde · Poco urgente", "success"),
+        (PrioridadTriage.Azul, "Azul · No urgente", "primary")
+    };
+}
+
+<h1 class="h3 mb-1">Triage</h1>
+<p class="text-muted mb-3">Signos vitales, prioridad y consultorio en un solo paso.</p>
+
+@if (Model.Clasificacion is { } c)
+{
+    <div class="alert @(c.AlertaRojaActiva ? "alert-danger" : "alert-success")" role="status">
+        <strong class="font-monospace">@c.Folio</strong> clasificado como <strong>@c.Prioridad</strong>
+        @if (c.EsReclasificacion)
+        {
+            <span>(antes @c.PrioridadAnterior)</span>
+        }
+        .
+        @if (c.AlertaRojaActiva)
+        {
+            <div><strong>Alerta roja activa:</strong> el paciente pasa a reanimación.</div>
+        }
+        @if (c.ConsultorioAsignadoNombre is { } consultorio)
+        {
+            <div>Consultorio: @consultorio @(c.MedicoAsignadoNombre is null ? null : $"· {c.MedicoAsignadoNombre}")</div>
+        }
+        else if (Model.Asignacion is { } a)
+        {
+            <div>Consultorio: @a.ConsultorioNombre (@a.Area) · @a.NombreMedico · saturación @a.PorcentajeSaturacion.ToString("0")%</div>
+        }
+        <a asp-page="/Index" class="alert-link">Volver al tablero</a>
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<form method="post" class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="Folio" class="form-label">Folio de ingreso</label>
+        <input asp-for="Folio" class="form-control font-monospace" maxlength="50" required />
+    </div>
+
+    <fieldset class="col-12">
+        <legend class="fs-6">Signos vitales</legend>
+        <div class="row g-2">
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.PresionSistolica" class="form-label small">TA sistólica (mmHg)</label>
+                <input asp-for="Datos.PresionSistolica" type="number" min="30" max="300" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.PresionDiastolica" class="form-label small">TA diastólica (mmHg)</label>
+                <input asp-for="Datos.PresionDiastolica" type="number" min="20" max="200" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.FrecuenciaCardiaca" class="form-label small">FC (lpm)</label>
+                <input asp-for="Datos.FrecuenciaCardiaca" type="number" min="0" max="300" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.FrecuenciaRespiratoria" class="form-label small">FR (rpm)</label>
+                <input asp-for="Datos.FrecuenciaRespiratoria" type="number" min="0" max="80" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.Temperatura" class="form-label small">Temperatura (°C)</label>
+                <input asp-for="Datos.Temperatura" type="number" min="25" max="45" step="0.1" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Datos.Saturacion" class="form-label small">SpO2 (%)</label>
+                <input asp-for="Datos.Saturacion" type="number" min="0" max="100" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-2">
+                <label asp-for="Datos.Glucosa" class="form-label small">Glucosa (mg/dL)</label>
+                <input asp-for="Datos.Glucosa" type="number" min="10" max="1500" class="form-control" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label asp-for="Datos.Dolor" class="form-label small">Dolor EVA (0–10)</label>
+                <input asp-for="Datos.Dolor" type="number" min="0" max="10" class="form-control" required />
+            </div>
+            <div class="col-6 col-md-2">
+                <label asp-for="Datos.Glasgow" class="form-label small">Glasgow (3–15)</label>
+                <input asp-for="Datos.Glasgow" type="number" min="3" max="15" class="form-control" required />
+            </div>
+            <div class="col-12">
+                <label asp-for="Datos.Observaciones" class="form-label small">Observaciones</label>
+                <input asp-for="Datos.Observaciones" class="form-control" maxlength="500" />
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="col-12">
+        <legend class="fs-6">Prioridad</legend>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var (valor, texto, color) in prioridades)
+            {
+                <input type="radio" class="btn-check" name="Datos.Prioridad" id="prio-@valor" value="@valor" checked="@(Model.Datos.Prioridad == valor)" />
+                <label class="btn btn-outline-@color" for="prio-@valor">@texto</label>
+            }
+        </div>
+    </fieldset>
+
+    <div class="col-12">
+        <label asp-for="Datos.Justificacion" class="form-label">Justificación clínica</label>
+        <textarea asp-for="Datos.Justificacion" class="form-control" rows="2" maxlength="500" required></textarea>
+    </div>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">Guardar triage</button>
+        <a asp-page="/Index" class="btn btn-outline-secondary ms-2">Cancelar</a>
+    </div>
+</form>
