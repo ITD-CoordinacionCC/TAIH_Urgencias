@@ -7,7 +7,7 @@ namespace Urgencias.Web.Seguridad;
 /// Extrae la identidad del HttpContext respetando CONTRATO-HOSPITAL.md (MapInboundClaims = false):
 /// - sub / NameIdentifier -> UsuarioId
 /// - personalUuid -> PersonalUuid (UUID del médico/personal)
-/// - rol -> Rol (URG_RECEPCIONISTA, URG_ENFERMERIA, URG_MEDICO, SERVICIO)
+/// - rol -> Rol (URG_RECEPCIONISTA, URG_ENFERMERO, URG_MEDICO, SERVICIO)
 /// - modulo -> Modulo (ej. "CE" para Consulta Externa)
 /// </summary>
 public sealed class UsuarioActualHttp : IUsuarioActual

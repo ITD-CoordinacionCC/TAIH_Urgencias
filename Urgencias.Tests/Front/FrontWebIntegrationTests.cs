@@ -288,6 +288,9 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     [InlineData("/Atencion/Historial", RolesUrgencias.Recepcionista)]
     [InlineData("/Egreso/Egresar", RolesUrgencias.Enfermeria)]
     [InlineData("/Egreso/Reporte", RolesUrgencias.Recepcionista)]
+    [InlineData("/Atencion/Estabilizacion", RolesUrgencias.Recepcionista)]
+    [InlineData("/Valoracion/Sangre", RolesUrgencias.Enfermeria)]
+    [InlineData("/Valoracion/Imagenologia", RolesUrgencias.Enfermeria)]
     public async Task PantallaDeOtroRol_SeNiega(string pagina, string rol)
     {
         var client = CrearCliente();
@@ -308,6 +311,9 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     [InlineData("/Atencion/Historial", RolesUrgencias.Enfermeria, "Historial de atención")]
     [InlineData("/Egreso/Egresar?folio=URG-20261210-40000001", RolesUrgencias.Medico, "Egreso del paciente")]
     [InlineData("/Egreso/Reporte", RolesUrgencias.Enfermeria, "Reporte de atención")]
+    [InlineData("/Atencion/Estabilizacion?folio=URG-20261210-40000001", RolesUrgencias.Enfermeria, "Maniobra de estabilización")]
+    [InlineData("/Valoracion/Sangre?folio=URG-20261210-40000001", RolesUrgencias.Medico, "Sangre de estabilización")]
+    [InlineData("/Valoracion/Imagenologia?folio=URG-20261210-40000001", RolesUrgencias.Medico, "Solicitar estudio")]
     public async Task PantallaDeSuRol_Abre(string pagina, string rol, string textoEsperado)
     {
         var client = CrearCliente();
