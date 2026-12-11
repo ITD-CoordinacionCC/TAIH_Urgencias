@@ -88,6 +88,54 @@ public sealed class EnviarSolicitudCirugiaHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ConSangreDeEstabilizacion_LaInformaAQuirofanoSinPendientesDeEnvioNiRechazadasVacias()
+    {
+        var ingreso = CrearIngreso("URG-20261210-30000010");
+        ingreso.SolicitudesSangre.AddRange(
+        [
+            // Entregada en parte: va, con 1 pendiente.
+            new SolicitudSangreEstabilizacion
+            {
+                FolioBancoSangre = "BS-2026-000101",
+                Componente = ComponenteSanguineo.Eritrocitos,
+                Solicitadas = 3,
+                Entregadas = 2,
+                EstadoBanco = "en_atencion",
+                FechaSolicitudUtc = new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero)
+            },
+            // Aún sin folio (PENDIENTE_ENVIO): Banco no la conoce, no va.
+            new SolicitudSangreEstabilizacion
+            {
+                Componente = ComponenteSanguineo.Plaquetas,
+                Solicitadas = 2
+            },
+            // Rechazada sin nada entregado: no aporta, no va.
+            new SolicitudSangreEstabilizacion
+            {
+                FolioBancoSangre = "BS-2026-000102",
+                Componente = ComponenteSanguineo.PlasmaFrescoCongelado,
+                Solicitadas = 2,
+                EstadoBanco = "rechazada"
+            }
+        ]);
+        _repo.ObtenerPorFolioAsync(ingreso.Folio, Arg.Any<CancellationToken>()).Returns(ingreso);
+        _quirofano.EnviarSolicitudCirugiaAsync(Arg.Any<SolicitudCirugia>(), Arg.Any<CancellationToken>())
+            .Returns(new AcuseSolicitudCirugia("QX-SOL-2026-000050", "SOLICITADA", null, []));
+
+        await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+
+        await _quirofano.Received(1).EnviarSolicitudCirugiaAsync(
+            Arg.Is<SolicitudCirugia>(s =>
+                s.SangreEstabilizacion.Count == 1 &&
+                s.SangreEstabilizacion[0].FolioBancoSangre == "BS-2026-000101" &&
+                s.SangreEstabilizacion[0].Componente == "ERITROCITOS" &&
+                s.SangreEstabilizacion[0].Solicitadas == 3 &&
+                s.SangreEstabilizacion[0].Entregadas == 2 &&
+                s.SangreEstabilizacion[0].Pendientes == 1),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_FolioInexistente_DevuelveFolioNoEncontrado()
     {
         _repo.ObtenerPorFolioAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IngresoUrgencias?)null);

@@ -69,7 +69,7 @@ public sealed class EnviarSolicitudCirugiaHandler
             RequiereSangre: request.RequiereSangre,
             ComponenteSangre: request.RequiereSangre ? request.ComponenteSangre : null,
             UnidadesSangre: request.RequiereSangre ? request.UnidadesSangre : null,
-            SangreEstabilizacion: []);
+            SangreEstabilizacion: SangreEstabilizacionMapeo.DesdeIngreso(ingreso.SolicitudesSangre));
 
         try
         {

@@ -98,6 +98,32 @@ public sealed class EnviarSolicitudPisoHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ConSangreDeEstabilizacion_LaInformaAPiso()
+    {
+        var ingreso = CrearIngreso("URG-20261210-50000010");
+        ingreso.SolicitudesSangre.Add(new SolicitudSangreEstabilizacion
+        {
+            FolioBancoSangre = "BS-2026-000201",
+            Componente = ComponenteSanguineo.Plaquetas,
+            Solicitadas = 2,
+            Entregadas = 2,
+            EstadoBanco = "entregada"
+        });
+        ConIngreso(ingreso);
+        _piso.EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>())
+            .Returns(new AcuseSolicitudIngresoPiso("HOS-SOL-2026-000020", "SOLICITADA", null));
+
+        await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+
+        await _piso.Received(1).EnviarSolicitudIngresoAsync(
+            Arg.Is<SolicitudIngresoPiso>(s =>
+                s.SangreEstabilizacion.Count == 1 &&
+                s.SangreEstabilizacion[0].Componente == "PLAQUETAS" &&
+                s.SangreEstabilizacion[0].Pendientes == 0),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_FolioInexistente_DevuelveFolioNoEncontrado()
     {
         var resultado = await CrearHandler().Handle(CrearComando("URG-NO-EXISTE"), CancellationToken.None);

@@ -76,7 +76,7 @@ public sealed class EnviarSolicitudPisoHandler
             Motivo: request.Motivo.Trim(),
             EdadPaciente: ingreso.EdadPacienteAnios,
             PacienteEmbarazada: ingreso.EstaEmbarazada,
-            SangreEstabilizacion: []);
+            SangreEstabilizacion: SangreEstabilizacionMapeo.DesdeIngreso(ingreso.SolicitudesSangre));
 
         try
         {
