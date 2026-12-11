@@ -49,6 +49,9 @@ public sealed class OpcionesModuloExterno
 
     public string? Scope { get; set; }
 
+    /// <summary>UUID del área solicitante (usado por Almacén; si viene en Urgencias:AreaSolicitanteId se copia aquí).</summary>
+    public string? AreaSolicitanteId { get; set; }
+
     /// <summary>
     /// Si es true envía { client_id, client_secret } como JSON;
     /// si es false usa OAuth2 estándar application/x-www-form-urlencoded.

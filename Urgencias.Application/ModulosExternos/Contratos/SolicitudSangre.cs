@@ -16,11 +16,13 @@ public sealed record SolicitudSangre(
 
 /// <summary>
 /// POST /api/v1/solicitudes/{folio}/adicionales con un uidSolicitudOrigen nuevo.
-/// Suposición: el cuerpo lleva la cantidad adicional; falta confirmar el nombre exacto del campo.
+/// Banco de Sangre exige uidSolicitudOrigen, componente, cantidad y prioridad.
 /// </summary>
 public sealed record AdicionalSangre(
     Guid UidSolicitudOrigen,
-    int Cantidad);
+    int Cantidad,
+    ComponenteSanguineo? Componente = null,
+    PrioridadSangre? Prioridad = null);
 
 /// <summary>Lo que devuelve Banco al crear la solicitud o al pedir adicionales.</summary>
 public sealed record AcuseSolicitudSangre(

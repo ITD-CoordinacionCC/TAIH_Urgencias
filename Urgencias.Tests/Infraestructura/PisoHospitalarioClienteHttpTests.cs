@@ -181,6 +181,41 @@ public sealed class PisoHospitalarioClienteHttpTests
     }
 
     [Fact]
+    public async Task Disponibilidad_ConSobreDataAttributesDePisoReal_CuentaCamasLibres()
+    {
+        var handler = new CapturaHandler(_ => Json(HttpStatusCode.OK, """
+            {
+              "data": {
+                "type": "camas",
+                "attributes": [
+                  { "habitacion": "201", "cama": "201-A", "estado": "LIBRE" },
+                  { "habitacion": "201", "cama": "201-B", "estado": "LIBRE" },
+                  { "habitacion": "202", "cama": "202-A", "estado": "OCUPADA" }
+                ]
+              }
+            }
+            """));
+
+        var lista = await CrearCliente(handler).ObtenerDisponibilidadAsync();
+
+        Assert.Equal(2, lista.CamasLibres);
+        Assert.Contains(lista.Camas, c => c.Habitacion == "201" && c.Cama == "201-A");
+        Assert.Contains(lista.Camas, c => c.Habitacion == "201" && c.Cama == "201-B");
+    }
+
+    [Fact]
+    public async Task Consultar_AsignadaConFechaAsignacion_LaDevuelveEnCama()
+    {
+        var handler = new CapturaHandler(_ => Json(HttpStatusCode.OK,
+            """{"data":{"type":"reservaCama","attributes":{"folioReserva":"PH-RC-2026-000010","servicio":"HOSPITALIZACION","estado":"ASIGNADA","habitacion":"305","cama":"305-B","fechaAsignacion":"2026-12-10T21:15:00"}}}"""));
+
+        var estado = await CrearCliente(handler).ConsultarSolicitudAsync("PH-RC-2026-000010");
+
+        Assert.NotNull(estado?.Cama);
+        Assert.Equal(new DateTime(2026, 12, 10, 21, 15, 0, DateTimeKind.Unspecified), estado!.Cama!.FechaAsignacion);
+    }
+
+    [Fact]
     public void DiagnosticoIngreso_SinDiagnosticos_EsNull()
     {
         Assert.Null(PisoHospitalarioClienteHttp.DiagnosticoIngreso([]));

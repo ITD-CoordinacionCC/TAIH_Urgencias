@@ -155,9 +155,50 @@ public sealed class QuirofanoClienteHttp : ClienteModuloExternoHttpBase, IQuirof
         }
 
         return arreglo.EnumerateArray()
-            .Select(e => e.ValueKind == JsonValueKind.String ? e.GetString() ?? string.Empty : e.GetRawText())
+            .Select(FormatearAviso)
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .ToList();
+    }
+
+    private static string FormatearAviso(JsonElement elemento)
+    {
+        if (elemento.ValueKind == JsonValueKind.String)
+        {
+            return elemento.GetString() ?? string.Empty;
+        }
+
+        if (elemento.ValueKind == JsonValueKind.Object)
+        {
+            var detalle = LeerTextoObjeto(elemento, "detalle") ?? LeerTextoObjeto(elemento, "mensaje");
+            var folio = LeerTextoObjeto(elemento, "folioSolicitud");
+            var estado = LeerTextoObjeto(elemento, "estado");
+
+            if (!string.IsNullOrWhiteSpace(detalle))
+            {
+                return string.IsNullOrWhiteSpace(folio) ? detalle : $"{folio}: {detalle}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(folio))
+            {
+                return string.IsNullOrWhiteSpace(estado) ? folio : $"{folio} ({estado})";
+            }
+        }
+
+        return elemento.GetRawText();
+    }
+
+    private static string? LeerTextoObjeto(JsonElement objeto, string nombre)
+    {
+        foreach (var prop in objeto.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, nombre, StringComparison.OrdinalIgnoreCase) &&
+                prop.Value.ValueKind == JsonValueKind.String)
+            {
+                return prop.Value.GetString();
+            }
+        }
+
+        return null;
     }
 
     // Sobre del contrato: { "data": { "type": "...", "attributes": ... } }

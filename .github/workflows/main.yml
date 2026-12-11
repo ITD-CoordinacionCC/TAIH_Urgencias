@@ -1,0 +1,87 @@
+name: CI .NET 10 - Build, Tests y Cobertura
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-main-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Compilar, probar y medir cobertura
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar dependencias NuGet
+        run: dotnet restore TAIH_Urgencias.sln
+
+      - name: Compilar solución (Release + SonarAnalyzer.CSharp)
+        run: dotnet build TAIH_Urgencias.sln --configuration Release --no-restore
+
+      - name: Ejecutar pruebas unitarias e integración con cobertura
+        run: >-
+          dotnet test TAIH_Urgencias.sln
+          --configuration Release
+          --no-build
+          --verbosity normal
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults
+
+      - name: Generar resumen de cobertura en GitHub Actions
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          import glob, os, xml.etree.ElementTree as ET
+
+          files = sorted(glob.glob("TestResults/**/coverage.cobertura.xml", recursive=True))
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
+          lines = ["## Cobertura de pruebas — Módulo Urgencias (Equipo 10)\n"]
+          if not files:
+              lines.append("No se encontró `coverage.cobertura.xml`.")
+          else:
+              tree = ET.parse(files[-1])
+              root = tree.getroot()
+              lines.append("| Proyecto | Líneas | Ramas |")
+              lines.append("| :--- | :---: | :---: |")
+              for pkg in root.findall("./packages/package"):
+                  name = pkg.attrib.get("name", "")
+                  lr = round(float(pkg.attrib.get("line-rate", "0")) * 100, 1)
+                  br = round(float(pkg.attrib.get("branch-rate", "0")) * 100, 1)
+                  lines.append(f"| `{name}` | **{lr}%** | {br}% |")
+              total_l = round(float(root.attrib.get("line-rate", "0")) * 100, 1)
+              total_b = round(float(root.attrib.get("branch-rate", "0")) * 100, 1)
+              lines.append(f"| **TOTAL** | **{total_l}%** | **{total_b}%** |")
+
+          output = "\n".join(lines) + "\n"
+          print(output)
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write(output)
+          EOF
+
+      - name: Subir reporte de cobertura como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-pruebas-urgencias
+          path: TestResults/**/coverage.cobertura.xml
+          retention-days: 14
+          if-no-files-found: warn

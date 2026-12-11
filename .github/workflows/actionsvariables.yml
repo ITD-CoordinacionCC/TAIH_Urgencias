@@ -1,0 +1,79 @@
+name: Verificación de Variables y Contrato .env
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-variables-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: ${{ vars.DOTNET_VERSION || '10.0.x' }}
+  BUILD_CONFIGURATION: ${{ vars.BUILD_CONFIGURATION || 'Release' }}
+  MODULO_CODIGO: ${{ vars.MODULO_CODIGO || 'URG' }}
+  API_PORT: ${{ vars.API_PORT || '5111' }}
+
+jobs:
+  verificar-variables:
+    name: Validar variables de Actions y plantilla .env.example
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Verificar variables mínimas en .env.example
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          import os, sys
+
+          if not os.path.exists(".env.example"):
+              print("::error::Falta el archivo .env.example en la raíz del repositorio.")
+              sys.exit(1)
+
+          with open(".env.example", encoding="utf-8") as f:
+              contenido = f.read()
+
+          claves_requeridas = [
+              "MONGO_ROOT_USER",
+              "MONGO_ROOT_PASSWORD",
+              "MONGO_REPLICA_KEY",
+              "ASPNETCORE_URLS",
+              "Jwt__Issuer",
+              "Jwt__Audience",
+              "ModulosExternos__UsarSimulados",
+          ]
+
+          faltantes = [c for c in claves_requeridas if c not in contenido]
+          if faltantes:
+              print(f"::error::Faltan variables en .env.example: {', '.join(faltantes)}")
+              sys.exit(1)
+
+          print("OK: .env.example contiene todas las variables base requeridas.")
+          EOF
+
+      - name: Publicar resumen de variables de entorno de GitHub Actions
+        env:
+          TIENE_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+        shell: bash
+        run: |
+          {
+            echo "## Variables de configuración de GitHub Actions"
+            echo "| Variable | Valor efectivo |"
+            echo "| :--- | :--- |"
+            echo "| \`DOTNET_VERSION\` | \`${DOTNET_VERSION}\` |"
+            echo "| \`BUILD_CONFIGURATION\` | \`${BUILD_CONFIGURATION}\` |"
+            echo "| \`MODULO_CODIGO\` | \`${MODULO_CODIGO}\` |"
+            echo "| \`API_PORT\` | \`${API_PORT}\` |"
+            echo "| \`SONAR_TOKEN\` (secret configurado) | \`${TIENE_SONAR_TOKEN}\` |"
+            echo ""
+            echo "Análisis estático C# activo en compilación mediante \`SonarAnalyzer.CSharp\` (\`Directory.Build.props\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

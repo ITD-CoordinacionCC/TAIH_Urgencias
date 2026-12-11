@@ -1,0 +1,77 @@
+name: Validación Docker y Seguridad del Repo
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-actions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-y-seguridad:
+    name: Validar docker-compose y ausencia de secretos
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Verificar que no exista .env rastreado en Git (repositorio público)
+        shell: bash
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::Se detectó un archivo .env rastreado en Git. Este repositorio es público; elimínalo del historial."
+            exit 1
+          fi
+          echo "OK: No hay archivo .env rastreado en el repositorio."
+
+      - name: Verificar que no haya secretos hardcodeados en appsettings
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          import glob, json, sys
+
+          errores = []
+          for path in glob.glob("**/appsettings*.json", recursive=True):
+              if "/bin/" in path or "/obj/" in path:
+                  continue
+              with open(path, encoding="utf-8-sig") as f:
+                  data = json.load(f)
+              jwt = data.get("Jwt", {})
+              if isinstance(jwt, dict) and jwt.get("SigningKey"):
+                  errores.append(f"{path}: Jwt.SigningKey no debe ir en el repositorio público.")
+              if isinstance(jwt, dict) and jwt.get("PublicKeyPem"):
+                  errores.append(f"{path}: Jwt.PublicKeyPem debe cargarse desde .env/variables de entorno.")
+
+          if errores:
+              for e in errores:
+                  print(f"::error::{e}")
+              sys.exit(1)
+
+          print("OK: No se detectaron llaves JWT hardcodeadas en appsettings.")
+          EOF
+
+      - name: Validar sintaxis de docker-compose.yml (usando .env.example temporal)
+        shell: bash
+        run: |
+          cp .env.example .env
+          trap 'rm -f .env' EXIT
+          docker compose -f docker-compose.yml config --quiet
+          echo "OK: docker-compose.yml es válido (3 réplicas API + nginx + MongoDB 8.0 replica set)."
+
+      - name: Publicar resumen de validación
+        shell: bash
+        run: |
+          {
+            echo "## Validación de Docker y Seguridad del Repositorio"
+            echo "- ✅ Archivo \`.env\` ausente en Git (repositorio público protegido)"
+            echo "- ✅ Sin llaves JWT hardcodeadas en \`appsettings*.json\`"
+            echo "- ✅ Sintaxis de \`docker-compose.yml\` verificada con \`docker compose config\`"
+          } >> "$GITHUB_STEP_SUMMARY"

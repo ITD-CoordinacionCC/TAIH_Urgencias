@@ -15,11 +15,10 @@ public static class ModulosExternosSimuladosExtensions
         services.AddSingleton<IFarmaciaCliente, FarmaciaClienteSimulado>();
         services.AddSingleton<IAlmacenCliente, AlmacenClienteSimulado>();
 
-        // Los 4 como IModuloExterno, para que CU23 los reciba todos juntos.
-        services.AddSingleton<IModuloExterno>(sp => sp.GetRequiredService<IBancoDeSangreCliente>());
-        services.AddSingleton<IModuloExterno>(sp => sp.GetRequiredService<IFarmaciaCliente>());
-        services.AddSingleton<IModuloExterno>(sp => sp.GetRequiredService<IAlmacenCliente>());
-        // Scoped porque el cliente HTTP de Imagenología es scoped.
+        // Los 4 como IModuloExterno (Scoped para convivir tanto con simulados como con clientes HTTP scoped).
+        services.AddScoped<IModuloExterno>(sp => sp.GetRequiredService<IBancoDeSangreCliente>());
+        services.AddScoped<IModuloExterno>(sp => sp.GetRequiredService<IFarmaciaCliente>());
+        services.AddScoped<IModuloExterno>(sp => sp.GetRequiredService<IAlmacenCliente>());
         services.AddScoped<IModuloExterno>(sp => sp.GetRequiredService<IImagenologiaCliente>());
 
         return services;

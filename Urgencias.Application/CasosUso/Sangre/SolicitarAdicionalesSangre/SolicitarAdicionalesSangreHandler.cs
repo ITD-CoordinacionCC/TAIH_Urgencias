@@ -76,7 +76,9 @@ public sealed class SolicitarAdicionalesSangreHandler
         try
         {
             var acuse = await _bancoDeSangre.SolicitarAdicionalesAsync(
-                folioBanco, new AdicionalSangre(uidAdicional, request.Cantidad), cancellationToken);
+                folioBanco,
+                new AdicionalSangre(uidAdicional, request.Cantidad, solicitud.Componente, solicitud.Prioridad),
+                cancellationToken);
 
             await _registroClinicoRepositorio.RegistrarAdicionalSangreAsync(
                 ingreso.Id, solicitud.Id, uidAdicional, request.Cantidad, acuse.Estado, cancellationToken);

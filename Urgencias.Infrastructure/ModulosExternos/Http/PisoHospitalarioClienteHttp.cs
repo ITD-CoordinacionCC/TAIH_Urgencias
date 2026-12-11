@@ -145,16 +145,12 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
 
     /// <summary>
     /// Total de camas libres (Piso no separa por servicio: cualquier cama libre recibe ambos).
-    /// Acepta "data" como lista o la lista directa, y cada cama con o sin "attributes".
+    /// Acepta el sobre oficial {"data": {"type": "camas", "attributes": [...]}} de Piso,
+    /// además de "data" como lista o la lista directa, y cada cama con o sin "attributes".
     /// </summary>
     public static DisponibilidadPisoDto ContarCamasLibres(JsonElement json)
     {
-        var lista = json.ValueKind switch
-        {
-            JsonValueKind.Array => json,
-            JsonValueKind.Object when json.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array => data,
-            _ => default
-        };
+        var lista = ExtraerListaCamas(json);
 
         if (lista.ValueKind != JsonValueKind.Array)
         {
@@ -180,6 +176,33 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
         }
 
         return new DisponibilidadPisoDto(camas.Count, camas);
+    }
+
+    private static JsonElement ExtraerListaCamas(JsonElement json)
+    {
+        if (json.ValueKind == JsonValueKind.Array)
+        {
+            return json;
+        }
+
+        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("data", out var data))
+        {
+            return default;
+        }
+
+        if (data.ValueKind == JsonValueKind.Array)
+        {
+            return data;
+        }
+
+        if (data.ValueKind == JsonValueKind.Object &&
+            data.TryGetProperty("attributes", out var attributes) &&
+            attributes.ValueKind == JsonValueKind.Array)
+        {
+            return attributes;
+        }
+
+        return default;
     }
 
     private static string? LeerTexto(JsonElement objeto, string nombre)
@@ -213,7 +236,7 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
             ? $"Habitación {habitacion} · Cama {cama}"
             : habitacion is not null ? $"Habitación {habitacion}" : $"Cama {cama}";
 
-        return new CamaAsignadaDto(clave, a.Servicio, null);
+        return new CamaAsignadaDto(clave, a.Servicio, a.FechaAsignacion);
     }
 
     /// <summary>habitación y cama pueden venir como número, texto u objeto con "numero"/"codigo".</summary>
@@ -255,5 +278,6 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
         string? Estado,
         string? MotivoRechazo,
         JsonElement? Habitacion,
-        JsonElement? Cama);
+        JsonElement? Cama,
+        DateTime? FechaAsignacion = null);
 }
