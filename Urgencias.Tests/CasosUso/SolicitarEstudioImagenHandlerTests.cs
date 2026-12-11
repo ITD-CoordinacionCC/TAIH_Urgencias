@@ -20,6 +20,7 @@ public sealed class SolicitarEstudioImagenHandlerTests
     private static readonly Guid MedicoUuid = Guid.Parse("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
 
     private readonly IIngresoUrgenciasRepositorio _ingresos = Substitute.For<IIngresoUrgenciasRepositorio>();
+    private readonly IRegistroClinicoRepositorio _registroClinico = Substitute.For<IRegistroClinicoRepositorio>();
     private readonly IImagenologiaCliente _imagenologia = Substitute.For<IImagenologiaCliente>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
 
@@ -27,9 +28,12 @@ public sealed class SolicitarEstudioImagenHandlerTests
     {
         _usuario.UsuarioId.Returns("med-01");
         _usuario.PersonalUuid.Returns((Guid?)MedicoUuid);
+        _registroClinico.AgregarSolicitudImagenAsync(
+                Arg.Any<Guid>(), Arg.Any<SolicitudEstudioImagenRegistro>(), Arg.Any<CancellationToken>())
+            .Returns(true);
     }
 
-    private SolicitarEstudioImagenHandler CrearHandler() => new(_ingresos, _imagenologia, _usuario);
+    private SolicitarEstudioImagenHandler CrearHandler() => new(_ingresos, _registroClinico, _imagenologia, _usuario);
 
     private IngresoUrgencias CrearIngreso(PrioridadTriage? triage = PrioridadTriage.Rojo)
     {
@@ -116,6 +120,33 @@ public sealed class SolicitarEstudioImagenHandlerTests
         Assert.Equal(clave, resultado.Valor.ClaveOrigen);
         Assert.Null(resultado.Valor.FolioSolicitudImagenologia);
         Assert.Equal(CodigosImagenologia.EstadoPendienteEnvio, resultado.Valor.Estado);
+
+        // Quedó guardada en el ingreso, pendiente, para que CU23 la muestre.
+        await _registroClinico.Received(1).AgregarSolicitudImagenAsync(
+            ingreso.Id,
+            Arg.Is<SolicitudEstudioImagenRegistro>(s =>
+                s.Id == clave && s.EstadoImagenologia == CodigosImagenologia.EstadoPendienteEnvio),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Solicitar_ReintentoConLaMismaClave_NoDuplicaYGuardaElFolio()
+    {
+        var ingreso = CrearIngreso();
+        var clave = Guid.NewGuid();
+        ingreso.SolicitudesImagen.Add(new SolicitudEstudioImagenRegistro { Id = clave, Estudio = "TOMOGRAFIA" });
+        _imagenologia.CrearSolicitudAsync(Arg.Any<SolicitudEstudioImagen>(), Arg.Any<CancellationToken>())
+            .Returns(new AcuseSolicitudEstudio("IMG-2026-000003", CodigosImagenologia.EstadoSolicitada));
+
+        var resultado = await CrearHandler().Handle(
+            new SolicitarEstudioImagenCommand(ingreso.Folio, TipoEstudioImagen.Tomografia, ClaveOrigen: clave),
+            CancellationToken.None);
+
+        Assert.True(resultado.Exito);
+        await _registroClinico.DidNotReceiveWithAnyArgs().AgregarSolicitudImagenAsync(Guid.Empty, default!, default);
+        await _registroClinico.Received(1).ActualizarEstadoSolicitudImagenAsync(
+            ingreso.Id, clave, "IMG-2026-000003", CodigosImagenologia.EstadoSolicitada, null,
+            Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

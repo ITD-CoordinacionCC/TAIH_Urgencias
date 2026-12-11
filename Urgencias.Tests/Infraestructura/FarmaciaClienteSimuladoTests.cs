@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Urgencias.Tests.Infraestructura;
 
-/// <summary>Pruebas del cliente simulado de Farmacia (CU19).</summary>
+/// <summary>Pruebas del cliente simulado de Farmacia (CU19 y CU23).</summary>
 public sealed class FarmaciaClienteSimuladoTests
 {
     private readonly FarmaciaClienteSimulado _farmacia = new();
@@ -38,6 +38,10 @@ public sealed class FarmaciaClienteSimuladoTests
         Assert.Equal(CodigosFarmacia.EstadoParcialConVale, acuse.Estado);
         Assert.Equal(4, acuse.Partidas.Single(p => p.ClaveCuadroBasico == "SIM-MED-003").Surtida);
         Assert.NotNull(acuse.Mensaje);
+
+        var consultada = await _farmacia.ConsultarRecetaAsync(acuse.FolioFarmacia);
+        Assert.NotNull(consultada);
+        Assert.Equal(CodigosFarmacia.EstadoParcialConVale, consultada.Estado);
     }
 
     [Fact]
@@ -50,18 +54,22 @@ public sealed class FarmaciaClienteSimuladoTests
     }
 
     [Fact]
-    public async Task EnviarReceta_MismaClaveOrigen_NoDuplicaYSePuedeConsultar()
+    public async Task EnviarReceta_MismaClaveOrigen_NoDuplicaYSePuedeConsultarSinEstado()
     {
         var claveOrigen = Guid.NewGuid();
 
         var primero = await _farmacia.EnviarRecetaAsync(Receta(claveOrigen, ("SIM-MED-002", 1)));
         var segundo = await _farmacia.EnviarRecetaAsync(Receta(claveOrigen, ("SIM-MED-002", 1)));
-
         Assert.Equal(primero.FolioFarmacia, segundo.FolioFarmacia);
-        Assert.Same(primero, await _farmacia.ConsultarRecetaAsync(primero.FolioFarmacia));
-        Assert.Null(await _farmacia.ConsultarRecetaAsync("FAR-SIM-NOEXISTE"));
 
-        var estado = await _farmacia.ConsultarEstadoAsync(primero.FolioFarmacia);
+        // Otra instancia (otra réplica de la API) reconoce el mismo folio.
+        var otraReplica = new FarmaciaClienteSimulado();
+        var consultada = await otraReplica.ConsultarRecetaAsync(primero.FolioFarmacia);
+        Assert.NotNull(consultada);
+        Assert.Equal(primero.Estado, consultada.Estado);
+        Assert.Null(await otraReplica.ConsultarRecetaAsync("OTRO-123"));
+
+        var estado = await otraReplica.ConsultarEstadoAsync(primero.FolioFarmacia);
         Assert.NotNull(estado);
         Assert.Equal(EstadoSolicitud.Atendida, estado.Estado);
     }

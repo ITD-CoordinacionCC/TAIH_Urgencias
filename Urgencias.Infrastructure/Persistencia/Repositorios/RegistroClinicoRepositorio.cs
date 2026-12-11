@@ -316,6 +316,50 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         return resultado.MatchedCount > 0;
     }
 
+    public async Task<bool> AgregarSolicitudImagenAsync(
+        Guid ingresoId,
+        SolicitudEstudioImagenRegistro solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.SolicitudesImagen, solicitud);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> ActualizarEstadoSolicitudImagenAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string? folioImagenologia,
+        string estado,
+        string? resultado,
+        DateTimeOffset fechaUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.ElemMatch(i => i.SolicitudesImagen, s => s.Id == solicitudId));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.SolicitudesImagen.FirstMatchingElement().EstadoImagenologia, estado)
+            .Set(i => i.SolicitudesImagen.FirstMatchingElement().Resultado, resultado)
+            .Set(i => i.SolicitudesImagen.FirstMatchingElement().FechaUltimaConsultaUtc, fechaUtc);
+
+        if (!string.IsNullOrWhiteSpace(folioImagenologia))
+        {
+            actualizacion = actualizacion.Set(i => i.SolicitudesImagen.FirstMatchingElement().FolioImagenologia, folioImagenologia);
+        }
+
+        var respuesta = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return respuesta.MatchedCount > 0;
+    }
+
     private static FilterDefinition<IngresoUrgencias> FiltroSolicitudSangre(Guid ingresoId, Guid solicitudId) =>
         Builders<IngresoUrgencias>.Filter.And(
             Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),

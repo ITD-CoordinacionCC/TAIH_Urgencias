@@ -17,6 +17,9 @@ public interface IRequisicionInsumosRepositorio
 
     Task<RequisicionInsumos?> ObtenerPorFolioAlmacenAsync(string folioAlmacen, CancellationToken cancellationToken = default);
 
+    /// <summary>CU23: requisiciones ligadas a un folio de ingreso.</summary>
+    Task<IReadOnlyList<RequisicionInsumos>> ListarPorFolioIngresoAsync(string folioIngreso, CancellationToken cancellationToken = default);
+
     /// <summary>Resultado del envío: folio (si Almacén lo dio) y estado.</summary>
     Task<bool> RegistrarResultadoEnvioAsync(
         Guid id,

@@ -90,6 +90,9 @@ public sealed class IngresoUrgencias
     /// <summary>Recetas prescritas y enviadas a Farmacia (CU19).</summary>
     public List<RecetaUrgencias> Recetas { get; init; } = [];
 
+    /// <summary>Estudios pedidos a Imagenología (CU22). CU23 consulta su estado.</summary>
+    public List<SolicitudEstudioImagenRegistro> SolicitudesImagen { get; init; } = [];
+
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }
     public string? ConsultorioAsignadoNombre { get; set; }

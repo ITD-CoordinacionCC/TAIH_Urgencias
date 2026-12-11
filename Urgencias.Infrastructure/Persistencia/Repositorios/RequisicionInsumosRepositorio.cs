@@ -36,6 +36,11 @@ public sealed class RequisicionInsumosRepositorio : IRequisicionInsumosRepositor
         CancellationToken cancellationToken = default) =>
         await _coleccionEscritura.Find(r => r.FolioAlmacen == folioAlmacen).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<RequisicionInsumos>> ListarPorFolioIngresoAsync(
+        string folioIngreso,
+        CancellationToken cancellationToken = default) =>
+        await _coleccionEscritura.Find(r => r.FolioIngreso == folioIngreso).ToListAsync(cancellationToken);
+
     public async Task<bool> RegistrarResultadoEnvioAsync(
         Guid id,
         string? folioAlmacen,

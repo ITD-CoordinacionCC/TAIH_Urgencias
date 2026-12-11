@@ -147,4 +147,24 @@ public interface IRegistroClinicoRepositorio
         IReadOnlyList<PartidaSurtida> surtido,
         DateTimeOffset fechaUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU22: agrega el estudio pedido a Imagenología si el ingreso no está egresado.
+    /// </summary>
+    Task<bool> AgregarSolicitudImagenAsync(
+        Guid ingresoId,
+        SolicitudEstudioImagenRegistro solicitud,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU22/CU23: guarda lo que respondió Imagenología. El folio solo se escribe si viene.
+    /// </summary>
+    Task<bool> ActualizarEstadoSolicitudImagenAsync(
+        Guid ingresoId,
+        Guid solicitudId,
+        string? folioImagenologia,
+        string estado,
+        string? resultado,
+        DateTimeOffset fechaUtc,
+        CancellationToken cancellationToken = default);
 }

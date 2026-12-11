@@ -35,6 +35,23 @@ public static class CodigosBancoSangre
     };
 
     /// <summary>Rechazada o cancelada: ya no se entregará nada más de esa solicitud.</summary>
+    /// <summary>Para CU23: estado de Banco al estado general (Pendiente, Aceptada, Rechazada o Atendida).</summary>
+    public static EstadoSolicitud AEstadoGenerico(string? estado)
+    {
+        if (string.IsNullOrWhiteSpace(estado) ||
+            string.Equals(estado, EstadoPendienteEnvio, StringComparison.OrdinalIgnoreCase))
+        {
+            return EstadoSolicitud.Pendiente;
+        }
+
+        if (string.Equals(estado, EstadoEntregada, StringComparison.OrdinalIgnoreCase))
+        {
+            return EstadoSolicitud.Atendida;
+        }
+
+        return EsEstadoCerrado(estado) ? EstadoSolicitud.Rechazada : EstadoSolicitud.Aceptada;
+    }
+
     public static bool EsEstadoCerrado(string? estado) =>
         string.Equals(estado, EstadoRechazada, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(estado, EstadoCancelada, StringComparison.OrdinalIgnoreCase);

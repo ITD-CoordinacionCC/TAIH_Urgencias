@@ -5,6 +5,7 @@ using Urgencias.Application.ModulosExternos;
 using Urgencias.Application.ModulosExternos.Contratos;
 using Urgencias.Application.Repositorios;
 using Urgencias.Domain.Comun;
+using Urgencias.Domain.Entidades;
 using Urgencias.Domain.Enums;
 
 namespace Urgencias.Application.CasosUso.Imagenologia.SolicitarEstudioImagen;
@@ -13,15 +14,18 @@ public sealed class SolicitarEstudioImagenHandler
     : IRequestHandler<SolicitarEstudioImagenCommand, Resultado<SolicitarEstudioImagenResponse>>
 {
     private readonly IIngresoUrgenciasRepositorio _ingresoRepositorio;
+    private readonly IRegistroClinicoRepositorio _registroClinico;
     private readonly IImagenologiaCliente _imagenologia;
     private readonly IUsuarioActual _usuarioActual;
 
     public SolicitarEstudioImagenHandler(
         IIngresoUrgenciasRepositorio ingresoRepositorio,
+        IRegistroClinicoRepositorio registroClinico,
         IImagenologiaCliente imagenologia,
         IUsuarioActual usuarioActual)
     {
         _ingresoRepositorio = ingresoRepositorio;
+        _registroClinico = registroClinico;
         _imagenologia = imagenologia;
         _usuarioActual = usuarioActual;
     }
@@ -81,15 +85,44 @@ public sealed class SolicitarEstudioImagenHandler
         var codigoEstudio = CodigosImagenologia.DeEstudio(solicitud.Estudio);
         var codigoPrioridad = CodigosImagenologia.DePrioridad(solicitud.Prioridad);
 
+        // Se guarda en el ingreso ANTES de enviar (CU23 lo consulta). Reintento con la misma ClaveOrigen: no se duplica.
+        if (!ingreso.SolicitudesImagen.Exists(s => s.Id == solicitud.ClaveOrigen))
+        {
+            var registro = new SolicitudEstudioImagenRegistro
+            {
+                Id = solicitud.ClaveOrigen,
+                Estudio = codigoEstudio,
+                Prioridad = codigoPrioridad,
+                Indicaciones = solicitud.Indicaciones,
+                SolicitadoPor = _usuarioActual.UsuarioId,
+                PersonalUuid = medicoUuid,
+                FechaSolicitudUtc = DateTimeOffset.UtcNow
+            };
+
+            if (!await _registroClinico.AgregarSolicitudImagenAsync(ingreso.Id, registro, cancellationToken))
+            {
+                return Resultado<SolicitarEstudioImagenResponse>.Fallo(
+                    "INGRESO_NO_ACTIVO",
+                    "El folio fue egresado mientras se guardaba la solicitud.");
+            }
+        }
+
         try
         {
             var acuse = await _imagenologia.CrearSolicitudAsync(solicitud, cancellationToken);
+
+            await _registroClinico.ActualizarEstadoSolicitudImagenAsync(
+                ingreso.Id, solicitud.ClaveOrigen, acuse.FolioSolicitud, acuse.Estado, null, DateTimeOffset.UtcNow, cancellationToken);
 
             return Resultado<SolicitarEstudioImagenResponse>.Ok(new SolicitarEstudioImagenResponse(
                 ingreso.Folio, solicitud.ClaveOrigen, acuse.FolioSolicitud, codigoEstudio, codigoPrioridad, acuse.Estado, Pendiente: false));
         }
         catch (HttpRequestException ex) when (FallosModuloExterno.EsRechazoDeDatos(ex))
         {
+            await _registroClinico.ActualizarEstadoSolicitudImagenAsync(
+                ingreso.Id, solicitud.ClaveOrigen, null, CodigosImagenologia.EstadoRechazada, ex.Message,
+                DateTimeOffset.UtcNow, cancellationToken);
+
             return Resultado<SolicitarEstudioImagenResponse>.Fallo(
                 "IMAGENOLOGIA_RECHAZO_SOLICITUD",
                 $"Imagenología rechazó la solicitud: {ex.Message}");

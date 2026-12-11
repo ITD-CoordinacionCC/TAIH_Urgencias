@@ -2,8 +2,10 @@ using MediatR;
 using Urgencias.Application.CasosUso.Sangre.SolicitarSangreEstabilizacion;
 using Urgencias.Application.Comun;
 using Urgencias.Application.ModulosExternos;
+using Urgencias.Application.ModulosExternos.Contratos;
 using Urgencias.Application.Repositorios;
 using Urgencias.Domain.Comun;
+using Urgencias.Domain.Entidades;
 
 namespace Urgencias.Application.CasosUso.Sangre.ActualizarSolicitudSangre;
 
@@ -61,13 +63,7 @@ public sealed class ActualizarSolicitudSangreHandler
                     $"Banco de Sangre no reconoce el folio '{folioBanco}'.");
             }
 
-            // Suposición: si Banco no informa unidades y dice "entregada", se entregaron completas las unidades solicitadas.
-            var entregadas = estado.Entregadas
-                ?? (string.Equals(estado.Estado, CodigosBancoSangre.EstadoEntregada, StringComparison.OrdinalIgnoreCase)
-                    ? solicitud.Solicitadas
-                    : solicitud.Entregadas);
-
-            entregadas = Math.Max(entregadas, 0);
+            var entregadas = CalcularEntregadas(solicitud, estado);
 
             await _registroClinicoRepositorio.ActualizarEstadoSolicitudSangreAsync(
                 ingreso.Id, solicitud.Id, estado.Estado, entregadas, DateTimeOffset.UtcNow, cancellationToken);
@@ -90,5 +86,22 @@ public sealed class ActualizarSolicitudSangreHandler
                 "BANCO_NO_DISPONIBLE",
                 "Banco de Sangre no respondió. Se conserva el último estado conocido; intenta más tarde.");
         }
+    }
+
+    /// <summary>
+    /// Suposición: si Banco no informa unidades y dice "entregada", se entregaron completas las unidades solicitadas.
+    /// La usan CU15 (seguimiento) y CU23.
+    /// </summary>
+    public static int CalcularEntregadas(SolicitudSangreEstabilizacion solicitud, EstadoSolicitudSangreDto estado)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        ArgumentNullException.ThrowIfNull(estado);
+
+        var entregadas = estado.Entregadas
+            ?? (string.Equals(estado.Estado, CodigosBancoSangre.EstadoEntregada, StringComparison.OrdinalIgnoreCase)
+                ? solicitud.Solicitadas
+                : solicitud.Entregadas);
+
+        return Math.Max(entregadas, 0);
     }
 }

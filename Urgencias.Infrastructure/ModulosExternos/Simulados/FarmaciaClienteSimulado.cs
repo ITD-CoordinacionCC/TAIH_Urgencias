@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Urgencias.Application.ModulosExternos;
 using Urgencias.Application.ModulosExternos.Contratos;
 using Urgencias.Domain.Comun;
@@ -9,10 +8,15 @@ namespace Urgencias.Infrastructure.ModulosExternos.Simulados;
 /// <summary>
 /// SIMULADO. El Cuadro Básico real lo tiene Farmacia; estas claves (SIM-MED-...) y existencias son inventadas
 /// y solo sirven para probar mientras no exista su API. Las existencias son fijas (no se descuentan).
+/// No guarda estado: el resultado viaja en el folio (sufijo -P parcial, -R rechazada), así funciona
+/// igual en las 3 réplicas de la API y después de reiniciar.
 /// </summary>
 public sealed class FarmaciaClienteSimulado : IFarmaciaCliente
 {
     private const string PrefijoFolio = "FAR-SIM-";
+    private const string SufijoParcial = "-P";
+    private const string SufijoRechazada = "-R";
+    private const string MensajeParcial = "Existencia insuficiente: se entrega lo disponible y un vale por lo faltante (simulado).";
 
     private static readonly IReadOnlyDictionary<string, (string Descripcion, int Existencia)> CuadroBasicoSimulado =
         new Dictionary<string, (string Descripcion, int Existencia)>(StringComparer.OrdinalIgnoreCase)
@@ -24,9 +28,6 @@ public sealed class FarmaciaClienteSimulado : IFarmaciaCliente
             ["SIM-MED-005"] = ("Cloruro de sodio 0.9 %, solución inyectable 1000 ml", 50),
             ["SIM-MED-006"] = ("Bencilpenicilina procaínica 800 000 UI, suspensión inyectable", 10)
         };
-
-    // Misma ClaveOrigen = mismo folio = misma receta (no se duplica al reintentar).
-    private readonly ConcurrentDictionary<string, AcuseRecetaFarmacia> _recetas = new(StringComparer.Ordinal);
 
     public DepartamentoExterno Departamento => DepartamentoExterno.Farmacia;
 
@@ -48,17 +49,68 @@ public sealed class FarmaciaClienteSimulado : IFarmaciaCliente
         ArgumentNullException.ThrowIfNull(solicitud);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var folio = FolioDesde(solicitud.ClaveOrigen);
-        return Task.FromResult(_recetas.GetOrAdd(folio, _ => Evaluar(folio, solicitud)));
+        // Misma ClaveOrigen y mismas partidas = mismo folio: reintentar no duplica.
+        var folioBase = $"{PrefijoFolio}{solicitud.ClaveOrigen.ToString("N")[..12].ToUpperInvariant()}";
+
+        var desconocidas = solicitud.Partidas
+            .Where(p => !CuadroBasicoSimulado.ContainsKey(p.ClaveCuadroBasico))
+            .Select(p => p.ClaveCuadroBasico)
+            .ToList();
+
+        if (desconocidas.Count > 0)
+        {
+            return Task.FromResult(new AcuseRecetaFarmacia(
+                folioBase + SufijoRechazada,
+                CodigosFarmacia.EstadoRechazada,
+                [],
+                $"Claves fuera del Cuadro Básico (simulado): {string.Join(", ", desconocidas)}."));
+        }
+
+        var partidas = solicitud.Partidas
+            .Select(p => new PartidaSurtidaFarmacia(
+                p.ClaveCuadroBasico,
+                p.Cantidad,
+                Math.Min(p.Cantidad, CuadroBasicoSimulado[p.ClaveCuadroBasico].Existencia)))
+            .ToList();
+
+        var acuse = partidas.TrueForAll(p => p.Surtida >= p.Solicitada)
+            ? new AcuseRecetaFarmacia(folioBase, CodigosFarmacia.EstadoListaParaRecoger, partidas, null)
+            : new AcuseRecetaFarmacia(folioBase + SufijoParcial, CodigosFarmacia.EstadoParcialConVale, partidas, MensajeParcial);
+
+        return Task.FromResult(acuse);
     }
 
+    /// <summary>
+    /// Regresa el estado según el folio. Las partidas van vacías: el simulador no las guarda
+    /// (CU23 conserva lo surtido que ya tenía).
+    /// </summary>
     public Task<AcuseRecetaFarmacia?> ConsultarRecetaAsync(string folioFarmacia, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(folioFarmacia) || !_recetas.TryGetValue(folioFarmacia.Trim(), out var acuse))
+        if (string.IsNullOrWhiteSpace(folioFarmacia))
         {
             return Task.FromResult<AcuseRecetaFarmacia?>(null);
+        }
+
+        var folio = folioFarmacia.Trim();
+        if (!folio.StartsWith(PrefijoFolio, StringComparison.Ordinal))
+        {
+            return Task.FromResult<AcuseRecetaFarmacia?>(null);
+        }
+
+        AcuseRecetaFarmacia acuse;
+        if (folio.EndsWith(SufijoRechazada, StringComparison.Ordinal))
+        {
+            acuse = new AcuseRecetaFarmacia(folio, CodigosFarmacia.EstadoRechazada, [], "Receta rechazada (simulado).");
+        }
+        else if (folio.EndsWith(SufijoParcial, StringComparison.Ordinal))
+        {
+            acuse = new AcuseRecetaFarmacia(folio, CodigosFarmacia.EstadoParcialConVale, [], MensajeParcial);
+        }
+        else
+        {
+            acuse = new AcuseRecetaFarmacia(folio, CodigosFarmacia.EstadoListaParaRecoger, [], null);
         }
 
         return Task.FromResult<AcuseRecetaFarmacia?>(acuse);
@@ -78,39 +130,4 @@ public sealed class FarmaciaClienteSimulado : IFarmaciaCliente
                 acuse.Mensaje,
                 DateTimeOffset.UtcNow);
     }
-
-    private static AcuseRecetaFarmacia Evaluar(string folio, SolicitudMedicamento solicitud)
-    {
-        var desconocidas = solicitud.Partidas
-            .Where(p => !CuadroBasicoSimulado.ContainsKey(p.ClaveCuadroBasico))
-            .Select(p => p.ClaveCuadroBasico)
-            .ToList();
-
-        if (desconocidas.Count > 0)
-        {
-            return new AcuseRecetaFarmacia(
-                folio,
-                CodigosFarmacia.EstadoRechazada,
-                [],
-                $"Claves fuera del Cuadro Básico (simulado): {string.Join(", ", desconocidas)}.");
-        }
-
-        var partidas = solicitud.Partidas
-            .Select(p => new PartidaSurtidaFarmacia(
-                p.ClaveCuadroBasico,
-                p.Cantidad,
-                Math.Min(p.Cantidad, CuadroBasicoSimulado[p.ClaveCuadroBasico].Existencia)))
-            .ToList();
-
-        return partidas.TrueForAll(p => p.Surtida >= p.Solicitada)
-            ? new AcuseRecetaFarmacia(folio, CodigosFarmacia.EstadoListaParaRecoger, partidas, null)
-            : new AcuseRecetaFarmacia(
-                folio,
-                CodigosFarmacia.EstadoParcialConVale,
-                partidas,
-                "Existencia insuficiente: se entrega lo disponible y un vale por lo faltante (simulado).");
-    }
-
-    private static string FolioDesde(Guid claveOrigen) =>
-        $"{PrefijoFolio}{claveOrigen.ToString("N")[..12].ToUpperInvariant()}";
 }
