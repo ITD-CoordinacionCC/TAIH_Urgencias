@@ -46,6 +46,8 @@ public static class InfrastructureExtensions
         // Repositorios: escrituras clínicas atómicas (CU11+) y catálogo CIE-10 (CU13)
         services.AddScoped<IRegistroClinicoRepositorio, RegistroClinicoRepositorio>();
         services.AddScoped<ICatalogoCie10Repositorio, CatalogoCie10Repositorio>();
+        // Requisiciones de insumos a Almacén (CU21)
+        services.AddScoped<IRequisicionInsumosRepositorio, RequisicionInsumosRepositorio>();
 
         // Infraestructura HTTP base para clientes reales de módulos externos (tokens + timeout 5s)
         services.AddHttpClient(GestorTokenModuloExterno.NombreHttpClientTokens, client =>
