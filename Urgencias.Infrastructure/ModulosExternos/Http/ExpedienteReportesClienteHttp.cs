@@ -1,4 +1,6 @@
-using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Urgencias.Application.ModulosExternos;
@@ -11,17 +13,15 @@ using Urgencias.Domain.Enums;
 namespace Urgencias.Infrastructure.ModulosExternos.Http;
 
 /// <summary>
-/// Cliente HTTP del reporte de atención hacia Expediente Clínico (equipo 9), CU29 / EXP-8.
-/// [Suposición]: POST /api/externa/v1/reportes-urgencias con el formato propuesto por Urgencias el 10 dic;
-/// se ajusta cuando Expediente confirme. Token, 5 s, reintentos y registro previo vienen de la base.
-/// Las fechas se mandan en hora local de México sin zona (yyyy-MM-ddTHH:mm:ss), como pide el contrato.
+/// Cliente HTTP de Expediente Clínico (equipo 9) para documentos, contrato confirmado el 10 dic:
+/// - EXP-5 POST /api/documentos-clinicos (type documentoClinico): 201 o 200 (mismo folioReferencia) con folioDocumento.
+/// - EXP-8 POST /api/fallecimientos: 201 con folioDocumento; 409 si ya estaba registrado (se toma como éxito).
+/// Fechas en hora local de México sin zona. Token, 5 s, reintentos y registro previo vienen de la base.
 /// </summary>
 public sealed class ExpedienteReportesClienteHttp : ClienteModuloExternoHttpBase, IExpedienteReportesCliente
 {
-    public const string Ruta = "/api/externa/v1/reportes-urgencias";
-    private const string FormatoFechaLocal = "yyyy-MM-dd'T'HH:mm:ss";
-
-    private static readonly TimeZoneInfo ZonaMexico = ObtenerZonaMexico();
+    public const string RutaDocumentos = "/api/documentos-clinicos";
+    public const string RutaFallecimientos = "/api/fallecimientos";
 
     public ExpedienteReportesClienteHttp(
         IHttpClientFactory httpClientFactory,
@@ -39,132 +39,103 @@ public sealed class ExpedienteReportesClienteHttp : ClienteModuloExternoHttpBase
     {
     }
 
-    public async Task<AcuseReporteExpediente> EnviarReporteAtencionAsync(
-        ReporteAtencionUrgencias reporte,
+    public async Task<AcuseDocumentoExpediente> EnviarDocumentoClinicoAsync(
+        DocumentoClinicoExpediente documento,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(reporte);
-
-        var registro = new SolicitudExternaRegistro
-        {
-            ModuloOrigen = RolesUrgencias.CodigoModuloUrgencias,
-            Modulo = DepartamentoExterno.ExpedienteClinico,
-            UidOrigen = reporte.ClaveOrigen,
-            PacienteUuid = reporte.PacienteUuid,
-            FolioIngreso = reporte.FolioReferencia,
-            Estado = EstadoSolicitudExternaRegistro.Pendiente
-        };
+        ArgumentNullException.ThrowIfNull(documento);
 
         var (_, sobre) = await EnviarConRegistroPrevioAsync<object, Sobre<AtributosAcuse>>(
-            registro,
-            Ruta,
-            CrearPayload(reporte),
-            r => (r.Data?.Attributes?.FolioDocumento, EstadoSolicitudExternaRegistro.Enviada, r.Data?.Attributes?.Estado),
+            Registro(documento.FolioReferencia, documento.PacienteUuid),
+            RutaDocumentos,
+            CrearPayloadDocumento(documento),
+            r => (r.Data?.Attributes?.FolioDocumento, EstadoSolicitudExternaRegistro.Atendida, r.Data?.Attributes?.Estado),
             cancellationToken);
 
         var a = sobre?.Data?.Attributes;
-        return new AcuseReporteExpediente(a?.FolioDocumento, a?.Estado ?? "RECIBIDO");
+        return new AcuseDocumentoExpediente(documento.FolioReferencia, a?.FolioDocumento, a?.Estado ?? "FIRMADO");
     }
 
-    /// <summary>JSON en el formato propuesto a Expediente (público para probarlo).</summary>
-    public static object CrearPayload(ReporteAtencionUrgencias r) => new
+    public async Task<AcuseDocumentoExpediente> RegistrarFallecimientoAsync(
+        FallecimientoExpediente fallecimiento,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fallecimiento);
+
+        try
+        {
+            var (_, sobre) = await EnviarConRegistroPrevioAsync<object, Sobre<AtributosAcuse>>(
+                Registro(fallecimiento.FolioReferencia, fallecimiento.PacienteUuid),
+                RutaFallecimientos,
+                CrearPayloadFallecimiento(fallecimiento),
+                r => (r.Data?.Attributes?.FolioDocumento, EstadoSolicitudExternaRegistro.Atendida, r.Data?.Attributes?.Estado),
+                cancellationToken);
+
+            var a = sobre?.Data?.Attributes;
+            return new AcuseDocumentoExpediente(fallecimiento.FolioReferencia, a?.FolioDocumento, a?.Estado ?? "FIRMADO");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            // 409: la defunción ya estaba registrada (por ejemplo, en un reenvío). No es un error para Urgencias.
+            return new AcuseDocumentoExpediente(fallecimiento.FolioReferencia, null, "YA_REGISTRADO");
+        }
+    }
+
+    public static object CrearPayloadDocumento(DocumentoClinicoExpediente d) => new
     {
         data = new
         {
-            type = "reporteAtencionUrgencias",
+            type = "documentoClinico",
             attributes = new
             {
                 moduloOrigen = RolesUrgencias.CodigoModuloUrgencias,
-                claveOrigen = r.ClaveOrigen.ToString("D"),
-                folioReferencia = r.FolioReferencia,
-                pacienteUuid = r.PacienteUuid.ToString("D"),
-                medicoResponsableUuid = r.MedicoResponsableUuid?.ToString("D"),
-                fechaIngreso = Local(r.FechaIngresoUtc),
-                fechaEgreso = Local(r.FechaEgresoUtc),
-                motivoConsulta = r.MotivoConsulta,
-                prioridadTriage = r.PrioridadTriage,
-                tipoEgreso = r.TipoEgreso,
-                diagnosticos = r.Diagnosticos.Select(d => new
-                {
-                    codigoCie10 = d.CodigoCie10,
-                    descripcion = d.Descripcion,
-                    tipo = d.Tipo,
-                    certeza = d.Certeza
-                }),
-                signosVitales = r.SignosVitales is { } s
-                    ? new
-                    {
-                        presionSistolica = s.PresionSistolica,
-                        presionDiastolica = s.PresionDiastolica,
-                        frecuenciaCardiaca = s.FrecuenciaCardiaca,
-                        frecuenciaRespiratoria = s.FrecuenciaRespiratoria,
-                        temperatura = s.Temperatura,
-                        saturacionOxigeno = s.SaturacionOxigeno,
-                        glucosa = s.Glucosa,
-                        escalaGlasgow = s.EscalaGlasgow,
-                        escalaDolor = s.EscalaDolor,
-                        pesoKg = (decimal?)null,
-                        tallaCm = (decimal?)null,
-                        fecha = Local(s.FechaUtc)
-                    }
-                    : null,
-                notaInicial = r.NotaInicial is { } n
-                    ? new
-                    {
-                        resumenInterrogatorio = n.ResumenInterrogatorio,
-                        exploracionFisica = n.ExploracionFisica,
-                        estadoMental = n.EstadoMental,
-                        resultadosEstudios = n.ResultadosEstudios,
-                        planTratamiento = n.PlanTratamiento,
-                        pronostico = n.Pronostico,
-                        fecha = Local(n.FechaUtc)
-                    }
-                    : null,
-                notasEvolucion = r.NotasEvolucion.Select(e => new
-                {
-                    fecha = Local(e.FechaUtc),
-                    evolucion = e.Evolucion,
-                    resultadosEstudios = e.ResultadosEstudios,
-                    planTratamiento = e.PlanTratamiento,
-                    pronostico = e.Pronostico
-                }),
-                procedimientos = r.Procedimientos.Select(p => new
-                {
-                    tipo = p.Tipo,
-                    descripcion = p.Descripcion,
-                    fecha = Local(p.FechaUtc)
-                }),
-                indicacionesEgreso = r.IndicacionesEgreso,
-                unidadDestino = r.UnidadDestino,
-                folioDestino = r.FolioDestino,
-                defuncion = r.Defuncion is { } d
-                    ? new
-                    {
-                        fechaHoraDefuncion = Local(d.FechaHoraDefuncionUtc),
-                        causaDirecta = new { codigoCie10 = d.CausaDirectaCie10, descripcion = d.CausaDirectaDescripcion },
-                        medicoCertificaUuid = d.MedicoCertificaUuid?.ToString("D"),
-                        observaciones = d.Observaciones
-                    }
-                    : null
+                folioReferencia = d.FolioReferencia,
+                pacienteUuid = d.PacienteUuid.ToString("D"),
+                tipoDocumento = d.TipoDocumento,
+                // [Suposición]: tipoNota también afuera, además de dentro de contenido, hasta que Expediente confirme dónde lo lee.
+                tipoNota = d.TipoNota,
+                autorPersonalUuid = d.AutorPersonalUuid?.ToString("D"),
+                fechaHora = HoraMexico.Formatear(d.FechaHoraUtc),
+                contenido = d.Contenido
             }
         }
     };
 
-    public static string Local(DateTimeOffset utc) =>
-        TimeZoneInfo.ConvertTime(utc, ZonaMexico).ToString(FormatoFechaLocal, CultureInfo.InvariantCulture);
-
-    private static TimeZoneInfo ObtenerZonaMexico()
+    public static object CrearPayloadFallecimiento(FallecimientoExpediente f) => new
     {
-        try
+        data = new
         {
-            return TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
+            type = "fallecimiento",
+            attributes = new
+            {
+                moduloOrigen = RolesUrgencias.CodigoModuloUrgencias,
+                folioReferencia = f.FolioReferencia,
+                pacienteUuid = f.PacienteUuid.ToString("D"),
+                fechaHoraFallecimiento = HoraMexico.Formatear(f.FechaHoraFallecimientoUtc),
+                causaCie10 = f.CausaCie10,
+                causaDescripcion = f.CausaDescripcion,
+                medicoCertificaPersonalUuid = f.MedicoCertificaPersonalUuid?.ToString("D"),
+                observaciones = f.Observaciones
+            }
         }
-        catch (TimeZoneNotFoundException)
-        {
-            // México no usa horario de verano desde 2022: UTC-6 fijo.
-            return TimeZoneInfo.CreateCustomTimeZone("Mexico-UTC-6", TimeSpan.FromHours(-6), "México", "México");
-        }
-    }
+    };
+
+    /// <summary>
+    /// El registro previo de la base se identifica con un UID; Expediente usa el folioReferencia,
+    /// así que el UID se deriva del folio: el mismo documento siempre cae en el mismo registro.
+    /// </summary>
+    private static SolicitudExternaRegistro Registro(string folioReferencia, Guid pacienteUuid) => new()
+    {
+        ModuloOrigen = RolesUrgencias.CodigoModuloUrgencias,
+        Modulo = DepartamentoExterno.ExpedienteClinico,
+        UidOrigen = UidDesdeFolio(folioReferencia),
+        PacienteUuid = pacienteUuid,
+        FolioIngreso = folioReferencia,
+        Estado = EstadoSolicitudExternaRegistro.Pendiente
+    };
+
+    public static Guid UidDesdeFolio(string folioReferencia) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"URG|EXP|{folioReferencia}")).AsSpan(0, 16));
 
     private sealed record Sobre<T>(DatosSobre<T>? Data);
 

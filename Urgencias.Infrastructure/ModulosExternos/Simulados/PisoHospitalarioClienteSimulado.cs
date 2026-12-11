@@ -15,13 +15,11 @@ public sealed class PisoHospitalarioClienteSimulado : IPisoHospitalarioCliente
 {
     public const string PrefijoFolio = "PH-RC-SIM-";
 
-    private static readonly IReadOnlyList<DisponibilidadPisoDto> Disponibilidad =
-    [
-        new(ServicioDestinoPiso.Hospitalizacion, 5),
-        new(ServicioDestinoPiso.TerapiaIntensiva, 1)
-    ];
+    private static readonly DisponibilidadPisoDto Disponibilidad = new(
+        3,
+        [new CamaLibreDto("201", "A"), new CamaLibreDto("204", "B"), new CamaLibreDto("UTI-1", "1")]);
 
-    public Task<IReadOnlyList<DisponibilidadPisoDto>> ObtenerDisponibilidadAsync(
+    public Task<DisponibilidadPisoDto> ObtenerDisponibilidadAsync(
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

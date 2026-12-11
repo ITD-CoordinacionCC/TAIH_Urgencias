@@ -9,7 +9,7 @@ namespace Urgencias.Application.ModulosExternos;
 /// </summary>
 public interface IPisoHospitalarioCliente
 {
-    Task<IReadOnlyList<DisponibilidadPisoDto>> ObtenerDisponibilidadAsync(
+    Task<DisponibilidadPisoDto> ObtenerDisponibilidadAsync(
         CancellationToken cancellationToken = default);
 
     /// <summary>

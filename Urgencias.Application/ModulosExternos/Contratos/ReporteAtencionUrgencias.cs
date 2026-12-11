@@ -6,10 +6,8 @@ using Urgencias.Domain.Enums;
 namespace Urgencias.Application.ModulosExternos.Contratos;
 
 /// <summary>
-/// Reporte de atención de urgencias que se manda a Expediente Clínico al egresar (CU29).
-/// Si el egreso es por defunción, lleva los datos de EXP-8.
-/// [Suposición]: formato propuesto por Urgencias el 10 dic; se ajusta cuando Expediente confirme.
-/// Las fechas van en UTC aquí; el cliente HTTP las convierte a hora local sin zona (contrato del hospital).
+/// Vista completa del reporte de atención de un folio egresado (CU29), para la pantalla "Reporte de atención".
+/// Lo que viaja a Expediente se arma aparte en PaqueteExpedienteMapeo (documentos separados, como pidió Expediente).
 /// </summary>
 public sealed record ReporteAtencionUrgencias(
     Guid ClaveOrigen,
@@ -69,9 +67,6 @@ public sealed record DefuncionReporte(
     string CausaDirectaDescripcion,
     Guid? MedicoCertificaUuid,
     string? Observaciones);
-
-/// <summary>Respuesta de Expediente al recibir el reporte.</summary>
-public sealed record AcuseReporteExpediente(string? FolioDocumento, string Estado);
 
 /// <summary>Arma el reporte de atención a partir de lo registrado en el ingreso (CU29).</summary>
 public static class ReporteAtencionMapeo

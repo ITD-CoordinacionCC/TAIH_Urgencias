@@ -6,13 +6,14 @@ using Urgencias.Domain.Entidades;
 
 namespace Urgencias.Application.CasosUso.Egreso;
 
-/// <summary>Resultado de un intento de envío del reporte a Expediente.</summary>
-public sealed record ResultadoEnvioReporte(string Estado, string? FolioDocumento, string? Motivo);
+/// <summary>Resultado de un intento de envío a Expediente. FolioDocumento es el del reporte (-REP).</summary>
+public sealed record ResultadoEnvioReporte(string Estado, string? FolioDocumento, string? Motivo, int DocumentosEnviados);
 
 /// <summary>
-/// Manda el reporte de atención a Expediente y guarda el resultado (CU29). Lo usan CU26 (al egresar)
-/// y el reenvío. Nunca lanza por fallas de Expediente: el egreso ya quedó guardado y el reporte
-/// queda PENDIENTE_ENVIO para reenviarlo con la misma ClaveOrigen.
+/// Manda a Expediente los documentos del folio (CU29) y guarda el resultado. Lo usan CU26 (al egresar)
+/// y el reenvío. Orden que pidió Expediente: nota inicial, notas de evolución, reporte y, al final, la defunción.
+/// Como la llave es el folioReferencia, un reenvío repite todo sin duplicar (Expediente responde 200).
+/// Nunca lanza por fallas de Expediente: el egreso ya quedó guardado y queda PENDIENTE_ENVIO.
 /// </summary>
 public static class EnvioReporteAtencion
 {
@@ -22,22 +23,47 @@ public static class EnvioReporteAtencion
         IRegistroClinicoRepositorio registro,
         CancellationToken cancellationToken)
     {
-        var reporte = ReporteAtencionMapeo.Construir(ingreso);
+        var paquete = PaqueteExpedienteMapeo.Construir(ingreso);
+        var enviados = 0;
+        string? folioReporte = null;
+        string? enviando = null;
         ResultadoEnvioReporte resultado;
 
         try
         {
-            var acuse = await cliente.EnviarReporteAtencionAsync(reporte, cancellationToken);
-            resultado = new ResultadoEnvioReporte(EgresoUrgencias.EnvioEnviado, acuse.FolioDocumento, null);
+            foreach (var documento in paquete.Documentos)
+            {
+                enviando = documento.FolioReferencia;
+                var acuse = await cliente.EnviarDocumentoClinicoAsync(documento, cancellationToken);
+                enviados++;
+
+                if (documento.FolioReferencia == paquete.FolioReporte)
+                {
+                    folioReporte = acuse.FolioDocumento;
+                }
+            }
+
+            if (paquete.Fallecimiento is { } fallecimiento)
+            {
+                enviando = fallecimiento.FolioReferencia;
+                await cliente.RegistrarFallecimientoAsync(fallecimiento, cancellationToken);
+                enviados++;
+            }
+
+            resultado = new ResultadoEnvioReporte(EgresoUrgencias.EnvioEnviado, folioReporte, null, enviados);
         }
         catch (HttpRequestException ex) when (EsRechazoDeDatos(ex.StatusCode))
         {
-            resultado = new ResultadoEnvioReporte(EgresoUrgencias.EnvioRechazado, null, ex.Message);
+            resultado = new ResultadoEnvioReporte(
+                EgresoUrgencias.EnvioRechazado, folioReporte, $"Expediente rechazó {enviando}: {ex.Message}", enviados);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
                                    ex is HttpRequestException or TimeoutException or TaskCanceledException)
         {
-            resultado = new ResultadoEnvioReporte(EgresoUrgencias.EnvioPendiente, null, "Expediente Clínico no respondió; se puede reenviar.");
+            resultado = new ResultadoEnvioReporte(
+                EgresoUrgencias.EnvioPendiente, folioReporte,
+                $"Expediente Clínico no respondió ({enviados} de {paquete.Documentos.Count + (paquete.Fallecimiento is null ? 0 : 1)} enviados); se puede reenviar.",
+                enviados);
         }
 
         await registro.ActualizarEnvioReporteAsync(

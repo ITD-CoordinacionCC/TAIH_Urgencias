@@ -37,8 +37,11 @@ public sealed class EgresoYReporteAtencionTests
         _registro.ActualizarEnvioReporteAsync(default, default!, default, default, default, default).ReturnsForAnyArgs(true);
         _catalogo.ObtenerPorCodigoAsync("I46.9", Arg.Any<CancellationToken>())
             .Returns(DiagnosticoCie10.Crear("I46.9", "Paro cardíaco, no especificado"));
-        _expediente.EnviarReporteAtencionAsync(Arg.Any<ReporteAtencionUrgencias>(), Arg.Any<CancellationToken>())
-            .Returns(new AcuseReporteExpediente("EXP-DOC-2026-000001", "RECIBIDO"));
+        _expediente.EnviarDocumentoClinicoAsync(Arg.Any<DocumentoClinicoExpediente>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new AcuseDocumentoExpediente(
+                ci.Arg<DocumentoClinicoExpediente>().FolioReferencia, "DOC-" + ci.Arg<DocumentoClinicoExpediente>().FolioReferencia, "FIRMADO"));
+        _expediente.RegistrarFallecimientoAsync(Arg.Any<FallecimientoExpediente>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new AcuseDocumentoExpediente(ci.Arg<FallecimientoExpediente>().FolioReferencia, "DOC-DEF", "FIRMADO"));
     }
 
     private static IngresoUrgencias Ingreso(string folio, bool conDiagnostico = true, EstadoIngresoUrgencias estado = EstadoIngresoUrgencias.EnAtencion)
@@ -79,7 +82,7 @@ public sealed class EgresoYReporteAtencionTests
     private void ConIngreso(IngresoUrgencias i) => _repo.ObtenerPorFolioAsync(i.Folio, Arg.Any<CancellationToken>()).Returns(i);
 
     [Fact]
-    public async Task AltaDomicilio_GuardaEgresoYMandaReporteConTodoLoRegistrado()
+    public async Task AltaDomicilio_GuardaEgresoYMandaReporteREPConLoRegistrado()
     {
         var ingreso = Ingreso("URG-20261210-70000001");
         ConIngreso(ingreso);
@@ -90,32 +93,32 @@ public sealed class EgresoYReporteAtencionTests
 
         Assert.True(resultado.Exito);
         Assert.Equal(EgresoUrgencias.EnvioEnviado, resultado.Valor!.EstadoEnvioExpediente);
-        Assert.Equal("EXP-DOC-2026-000001", resultado.Valor.FolioDocumentoExpediente);
+        Assert.Equal("DOC-URG-20261210-70000001-REP", resultado.Valor.FolioDocumentoExpediente);
 
         await _registro.Received(1).RegistrarEgresoAsync(ingreso.Id,
             Arg.Is<EgresoUrgencias>(e => e.Tipo == TipoEgreso.AltaDomicilio && e.MedicoNombre == "Dra. Prueba"),
             Arg.Any<CancellationToken>());
-        await _expediente.Received(1).EnviarReporteAtencionAsync(
-            Arg.Is<ReporteAtencionUrgencias>(r =>
-                r.TipoEgreso == "ALTA_DOMICILIO" &&
-                r.FolioReferencia == ingreso.Folio &&
-                r.PrioridadTriage == "NARANJA" &&
-                r.Diagnosticos.Count == 1 && r.Diagnosticos[0].Tipo == "PRINCIPAL" && r.Diagnosticos[0].Certeza == "DEFINITIVO" &&
-                r.SignosVitales != null && r.SignosVitales.SaturacionOxigeno == 92 &&
-                r.Procedimientos.Count == 1 && r.Procedimientos[0].Tipo == "CANALIZACION_VENOSA" &&
-                r.Defuncion == null),
+
+        // Sin notas: solo se manda el reporte, firmado por el médico que egresa.
+        await _expediente.Received(1).EnviarDocumentoClinicoAsync(Arg.Any<DocumentoClinicoExpediente>(), Arg.Any<CancellationToken>());
+        await _expediente.Received(1).EnviarDocumentoClinicoAsync(
+            Arg.Is<DocumentoClinicoExpediente>(d =>
+                d.FolioReferencia == "URG-20261210-70000001-REP" &&
+                d.TipoDocumento == "REPORTE_ATENCION_URGENCIAS" &&
+                d.AutorPersonalUuid == Guid.Parse("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23")),
             Arg.Any<CancellationToken>());
+        await _expediente.DidNotReceiveWithAnyArgs().RegistrarFallecimientoAsync(default!, default);
         await _registro.Received(1).ActualizarEnvioReporteAsync(
             Arg.Is(ingreso.Id),
             Arg.Is(EgresoUrgencias.EnvioEnviado),
-            Arg.Is<string?>("EXP-DOC-2026-000001"),
+            Arg.Is<string?>("DOC-URG-20261210-70000001-REP"),
             Arg.Is<string?>(m => m == null),
             Arg.Any<DateTimeOffset>(),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Defuncion_MandaDatosExp8ConCausaDelCatalogo_AunSinValoracion()
+    public async Task Defuncion_MandaExp8AlFinalConCausaDelCatalogo_AunSinValoracion()
     {
         var ingreso = Ingreso("URG-20261210-70000002", conDiagnostico: false, estado: EstadoIngresoUrgencias.EnEsperaDeAtencion);
         ConIngreso(ingreso);
@@ -126,14 +129,19 @@ public sealed class EgresoYReporteAtencionTests
             CancellationToken.None);
 
         Assert.True(resultado.Exito);
-        await _expediente.Received(1).EnviarReporteAtencionAsync(
-            Arg.Is<ReporteAtencionUrgencias>(r =>
-                r.TipoEgreso == "DEFUNCION" &&
-                r.Defuncion != null &&
-                r.Defuncion.CausaDirectaCie10 == "I46.9" &&
-                r.Defuncion.CausaDirectaDescripcion == "Paro cardíaco, no especificado" &&
-                r.Defuncion.FechaHoraDefuncionUtc == hora.ToUniversalTime()),
-            Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _expediente.EnviarDocumentoClinicoAsync(
+                Arg.Is<DocumentoClinicoExpediente>(d => d.FolioReferencia == "URG-20261210-70000002-REP"), Arg.Any<CancellationToken>());
+            _expediente.RegistrarFallecimientoAsync(
+                Arg.Is<FallecimientoExpediente>(f =>
+                    f.FolioReferencia == "URG-20261210-70000002-DEF" &&
+                    f.CausaCie10 == "I46.9" &&
+                    f.CausaDescripcion == "Paro cardíaco, no especificado" &&
+                    f.FechaHoraFallecimientoUtc == hora.ToUniversalTime() &&
+                    f.MedicoCertificaPersonalUuid == Guid.Parse("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23")),
+                Arg.Any<CancellationToken>());
+        });
     }
 
     [Fact]
@@ -204,7 +212,7 @@ public sealed class EgresoYReporteAtencionTests
         var resultado = await Handler().Handle(new EgresarPacienteCommand(ingreso.Folio, TipoEgreso.AltaDomicilio, "Reposo"), CancellationToken.None);
 
         Assert.Equal("INGRESO_NO_ACTIVO", resultado.CodigoError);
-        await _expediente.DidNotReceiveWithAnyArgs().EnviarReporteAtencionAsync(default!, default);
+        await _expediente.DidNotReceiveWithAnyArgs().EnviarDocumentoClinicoAsync(default!, default);
     }
 
     [Fact]
@@ -212,7 +220,7 @@ public sealed class EgresoYReporteAtencionTests
     {
         var ingreso = Ingreso("URG-20261210-70000009");
         ConIngreso(ingreso);
-        _expediente.EnviarReporteAtencionAsync(Arg.Any<ReporteAtencionUrgencias>(), Arg.Any<CancellationToken>())
+        _expediente.EnviarDocumentoClinicoAsync(Arg.Any<DocumentoClinicoExpediente>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("timeout", null, HttpStatusCode.ServiceUnavailable));
 
         var resultado = await Handler().Handle(new EgresarPacienteCommand(ingreso.Folio, TipoEgreso.AltaDomicilio, "Reposo"), CancellationToken.None);
@@ -233,13 +241,14 @@ public sealed class EgresoYReporteAtencionTests
     {
         var ingreso = Ingreso("URG-20261210-70000010");
         ConIngreso(ingreso);
-        _expediente.EnviarReporteAtencionAsync(Arg.Any<ReporteAtencionUrgencias>(), Arg.Any<CancellationToken>())
+        _expediente.EnviarDocumentoClinicoAsync(Arg.Any<DocumentoClinicoExpediente>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("falta campo", null, HttpStatusCode.BadRequest));
 
         var resultado = await Handler().Handle(new EgresarPacienteCommand(ingreso.Folio, TipoEgreso.AltaDomicilio, "Reposo"), CancellationToken.None);
 
         Assert.Equal(EgresoUrgencias.EnvioRechazado, resultado.Valor!.EstadoEnvioExpediente);
-        Assert.Equal("falta campo", resultado.Valor.AvisoExpediente);
+        Assert.Contains("falta campo", resultado.Valor.AvisoExpediente);
+        Assert.Contains("-REP", resultado.Valor.AvisoExpediente);
     }
 
     [Fact]
@@ -258,7 +267,7 @@ public sealed class EgresoYReporteAtencionTests
     }
 
     [Fact]
-    public async Task Reenviar_Pendiente_UsaLaMismaClaveOrigen()
+    public async Task Reenviar_Pendiente_RepiteLosMismosFolios()
     {
         var ingreso = Ingreso("URG-20261210-70000011", estado: EstadoIngresoUrgencias.Egresado);
         ingreso.Egreso = new EgresoUrgencias { Tipo = TipoEgreso.AltaDomicilio, EstadoEnvioReporte = EgresoUrgencias.EnvioPendiente };
@@ -269,8 +278,8 @@ public sealed class EgresoYReporteAtencionTests
 
         Assert.True(resultado.Exito);
         Assert.Equal(EgresoUrgencias.EnvioEnviado, resultado.Valor!.EstadoEnvio);
-        await _expediente.Received(1).EnviarReporteAtencionAsync(
-            Arg.Is<ReporteAtencionUrgencias>(r => r.ClaveOrigen == ingreso.Egreso!.ClaveOrigenReporte), Arg.Any<CancellationToken>());
+        await _expediente.Received(1).EnviarDocumentoClinicoAsync(
+            Arg.Is<DocumentoClinicoExpediente>(d => d.FolioReferencia == "URG-20261210-70000011-REP"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -284,7 +293,7 @@ public sealed class EgresoYReporteAtencionTests
             .Handle(new ReenviarReporteAtencionCommand(ingreso.Folio), CancellationToken.None);
 
         Assert.Equal("REPORTE_YA_ENVIADO", resultado.CodigoError);
-        await _expediente.DidNotReceiveWithAnyArgs().EnviarReporteAtencionAsync(default!, default);
+        await _expediente.DidNotReceiveWithAnyArgs().EnviarDocumentoClinicoAsync(default!, default);
     }
 
     [Fact]
@@ -300,47 +309,112 @@ public sealed class EgresoYReporteAtencionTests
     }
 
     [Fact]
-    public async Task Simulado_ReenvioDevuelveMismoFolio()
+    public async Task Simulado_MismoFolioReferenciaDevuelveMismoFolioDocumento()
     {
         var ingreso = Ingreso("URG-20261210-70000014", estado: EstadoIngresoUrgencias.Egresado);
         ingreso.Egreso = new EgresoUrgencias { Tipo = TipoEgreso.AltaDomicilio };
-        var reporte = ReporteAtencionMapeo.Construir(ingreso);
+        var reporte = PaqueteExpedienteMapeo.Construir(ingreso).Documentos[^1];
         var simulado = new ExpedienteReportesClienteSimulado();
 
-        var a = await simulado.EnviarReporteAtencionAsync(reporte);
-        var b = await simulado.EnviarReporteAtencionAsync(reporte);
+        var a = await simulado.EnviarDocumentoClinicoAsync(reporte);
+        var b = await simulado.EnviarDocumentoClinicoAsync(reporte);
 
         Assert.Equal(a.FolioDocumento, b.FolioDocumento);
-        Assert.StartsWith(ExpedienteReportesClienteSimulado.PrefijoFolio, a.FolioDocumento);
+        Assert.Equal("FIRMADO", a.Estado);
+        Assert.True(a.FolioDocumento!.Length <= 30);
     }
 
     [Fact]
-    public void PayloadHttp_FechasEnHoraLocalSinZonaYFormatoDelContrato()
+    public void Paquete_ConNotas_SeparaNIyEVyElReporteSoloLlevaSusFolios()
+    {
+        var ingreso = Ingreso("URG-20261210-70000016", estado: EstadoIngresoUrgencias.Egresado);
+        ingreso.NotaInicial = new NotaInicialUrgencias
+        {
+            ResumenInterrogatorio = "Tos de 3 días", ExploracionFisica = "Estertores", PlanTratamiento = "Antibiótico",
+            Pronostico = "Reservado", PersonalUuid = Guid.Parse("11111111-aaaa-4aaa-8aaa-111111111111"), FechaRegistroUtc = Base.AddMinutes(30)
+        };
+        ingreso.NotasEvolucion.Add(new NotaEvolucion { Evolucion = "Segunda", PlanTratamiento = "x", Pronostico = "y", FechaRegistroUtc = Base.AddMinutes(120) });
+        ingreso.NotasEvolucion.Add(new NotaEvolucion { Evolucion = "Primera", PlanTratamiento = "x", Pronostico = "y", FechaRegistroUtc = Base.AddMinutes(60) });
+        ingreso.Egreso = new EgresoUrgencias { Tipo = TipoEgreso.TrasladoPiso, FolioDestino = "PH-RC-2026-000001" };
+
+        var paquete = PaqueteExpedienteMapeo.Construir(ingreso);
+
+        Assert.Equal(
+            new[] { "URG-20261210-70000016-NI", "URG-20261210-70000016-EV01", "URG-20261210-70000016-EV02", "URG-20261210-70000016-REP" },
+            paquete.Documentos.Select(d => d.FolioReferencia).ToArray());
+        Assert.Equal("CONSULTA", paquete.Documentos[0].TipoNota);
+        Assert.Equal(Guid.Parse("11111111-aaaa-4aaa-8aaa-111111111111"), paquete.Documentos[0].AutorPersonalUuid);
+        Assert.Equal("EVOLUCION", paquete.Documentos[1].TipoNota);
+        Assert.Null(paquete.Fallecimiento);
+
+        var contenidoEv01 = JsonSerializer.Serialize(paquete.Documentos[1].Contenido);
+        Assert.Contains("Primera", contenidoEv01);
+
+        var reporte = JsonSerializer.Serialize(paquete.Documentos[3].Contenido);
+        Assert.Contains("\"folioNotaInicial\":\"URG-20261210-70000016-NI\"", reporte);
+        Assert.Contains("URG-20261210-70000016-EV02", reporte);
+        Assert.Contains("\"tipoEgreso\":\"TRASLADO_PISO\"", reporte);
+        Assert.DoesNotContain("Estertores", reporte);
+        Assert.DoesNotContain("Primera", reporte);
+    }
+
+    [Fact]
+    public void PayloadHttp_DocumentoConCamposAfueraYContenidoDentro_SinClaveOrigen()
     {
         var ingreso = Ingreso("URG-20261210-70000015", estado: EstadoIngresoUrgencias.Egresado);
         ingreso.Egreso = new EgresoUrgencias
         {
-            Tipo = TipoEgreso.Defuncion,
-            FechaEgresoUtc = new DateTimeOffset(2026, 12, 11, 2, 0, 0, TimeSpan.Zero),
-            Defuncion = new DatosDefuncion
-            {
-                FechaHoraDefuncionUtc = new DateTimeOffset(2026, 12, 11, 1, 45, 0, TimeSpan.Zero),
-                CausaDirectaCie10 = "I46.9",
-                CausaDirectaDescripcion = "Paro cardíaco, no especificado"
-            }
+            Tipo = TipoEgreso.AltaDomicilio,
+            IndicacionesEgreso = "Reposo",
+            PersonalUuid = Guid.Parse("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23"),
+            FechaEgresoUtc = new DateTimeOffset(2026, 12, 11, 2, 0, 0, TimeSpan.Zero)
         };
 
-        var json = JsonSerializer.Serialize(ExpedienteReportesClienteHttp.CrearPayload(ReporteAtencionMapeo.Construir(ingreso)));
+        var documento = PaqueteExpedienteMapeo.Construir(ingreso).Documentos[^1];
+        var json = JsonSerializer.Serialize(ExpedienteReportesClienteHttp.CrearPayloadDocumento(documento));
+        using var doc = JsonDocument.Parse(json);
+        var data = doc.RootElement.GetProperty("data");
+        var a = data.GetProperty("attributes");
+
+        Assert.Equal("documentoClinico", data.GetProperty("type").GetString());
+        Assert.Equal("URG", a.GetProperty("moduloOrigen").GetString());
+        Assert.Equal("URG-20261210-70000015-REP", a.GetProperty("folioReferencia").GetString());
+        Assert.Equal("REPORTE_ATENCION_URGENCIAS", a.GetProperty("tipoDocumento").GetString());
+        Assert.Equal("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23", a.GetProperty("autorPersonalUuid").GetString());
+        Assert.Equal("2026-12-10T20:00:00", a.GetProperty("fechaHora").GetString());
+        Assert.False(a.TryGetProperty("claveOrigen", out _));
+
+        var c = a.GetProperty("contenido");
+        Assert.Equal("2026-12-10T14:00:00", c.GetProperty("fechaIngreso").GetString());
+        Assert.Equal("NARANJA", c.GetProperty("prioridadTriage").GetString());
+        Assert.Equal("ALTA_DOMICILIO", c.GetProperty("tipoEgreso").GetString());
+        Assert.Equal("J18.9", c.GetProperty("diagnosticos")[0].GetProperty("codigoCie10").GetString());
+        Assert.Equal(92, c.GetProperty("signosVitales").GetProperty("saturacionOxigeno").GetInt32());
+        Assert.False(c.GetProperty("signosVitales").TryGetProperty("pesoKg", out _));
+        Assert.Equal("CANALIZACION_VENOSA", c.GetProperty("procedimientos")[0].GetProperty("tipo").GetString());
+    }
+
+    [Fact]
+    public void PayloadHttp_FallecimientoConLosNombresDeExpediente()
+    {
+        var fallecimiento = new FallecimientoExpediente(
+            "URG-20261210-70000017-DEF",
+            Guid.Parse("3f6c1a52-8d0e-4b7a-9c1d-2e5f7a8b9c01"),
+            new DateTimeOffset(2026, 12, 11, 1, 45, 0, TimeSpan.Zero),
+            "I46.9",
+            "Paro cardíaco, no especificado",
+            Guid.Parse("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23"),
+            "Sin respuesta a RCP");
+
+        var json = JsonSerializer.Serialize(ExpedienteReportesClienteHttp.CrearPayloadFallecimiento(fallecimiento));
         using var doc = JsonDocument.Parse(json);
         var a = doc.RootElement.GetProperty("data").GetProperty("attributes");
 
-        Assert.Equal("reporteAtencionUrgencias", doc.RootElement.GetProperty("data").GetProperty("type").GetString());
-        Assert.Equal("URG", a.GetProperty("moduloOrigen").GetString());
-        Assert.Equal("2026-12-10T14:00:00", a.GetProperty("fechaIngreso").GetString());
-        Assert.Equal("2026-12-10T20:00:00", a.GetProperty("fechaEgreso").GetString());
-        Assert.Equal("DEFUNCION", a.GetProperty("tipoEgreso").GetString());
-        Assert.Equal("2026-12-10T19:45:00", a.GetProperty("defuncion").GetProperty("fechaHoraDefuncion").GetString());
-        Assert.Equal("I46.9", a.GetProperty("defuncion").GetProperty("causaDirecta").GetProperty("codigoCie10").GetString());
-        Assert.Equal(JsonValueKind.Null, a.GetProperty("signosVitales").GetProperty("pesoKg").ValueKind);
+        Assert.Equal("URG-20261210-70000017-DEF", a.GetProperty("folioReferencia").GetString());
+        Assert.Equal("2026-12-10T19:45:00", a.GetProperty("fechaHoraFallecimiento").GetString());
+        Assert.Equal("I46.9", a.GetProperty("causaCie10").GetString());
+        Assert.Equal("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23", a.GetProperty("medicoCertificaPersonalUuid").GetString());
+        Assert.False(a.TryGetProperty("fechaHoraDefuncion", out _));
+        Assert.False(a.TryGetProperty("medicoCertificaUuid", out _));
     }
 }

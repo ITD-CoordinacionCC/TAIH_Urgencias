@@ -162,7 +162,7 @@ public sealed class PisoHospitalarioClienteHttpTests
     }
 
     [Fact]
-    public async Task Disponibilidad_CuentaCamasLibresPorServicio()
+    public async Task Disponibilidad_CuentaElTotalDeCamasLibres()
     {
         var handler = new CapturaHandler(_ => Json(HttpStatusCode.OK, """
             {"data":[
@@ -176,8 +176,8 @@ public sealed class PisoHospitalarioClienteHttpTests
         var lista = await CrearCliente(handler).ObtenerDisponibilidadAsync();
 
         Assert.Equal("/api/camas?estado=LIBRE", Assert.Single(handler.Recibidas).Ruta);
-        Assert.Equal(2, lista.Single(d => d.Servicio == ServicioDestinoPiso.Hospitalizacion).CamasDisponibles);
-        Assert.Equal(1, lista.Single(d => d.Servicio == ServicioDestinoPiso.TerapiaIntensiva).CamasDisponibles);
+        Assert.Equal(3, lista.CamasLibres);
+        Assert.Contains(lista.Camas, c => c.Habitacion == "UTI-1" && c.Cama == "1");
     }
 
     [Fact]

@@ -12,10 +12,15 @@ public sealed record DiagnosticoContrato(
     string Tipo,
     string Certeza);
 
-/// <summary>Disponibilidad de lugares por servicio en Piso Hospitalario.</summary>
+/// <summary>
+/// Camas libres en Piso Hospitalario. Piso confirmó que cualquier cama libre recibe hospitalización
+/// o terapia intensiva (ellos asignan la cama), así que se muestra el total.
+/// </summary>
 public sealed record DisponibilidadPisoDto(
-    ServicioDestinoPiso Servicio,
-    int CamasDisponibles);
+    int CamasLibres,
+    IReadOnlyList<CamaLibreDto> Camas);
+
+public sealed record CamaLibreDto(string? Habitacion, string? Cama);
 
 /// <summary>
 /// Lo que Urgencias manda a Piso Hospitalario (CU25).

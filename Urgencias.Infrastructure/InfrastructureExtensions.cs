@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using Urgencias.Application.ModulosExternos;
 using Urgencias.Application.Repositorios;
+using Urgencias.Domain.Enums;
 using Urgencias.Infrastructure.ModulosExternos.Http;
 using Urgencias.Infrastructure.ModulosExternos.Simulados;
 using Urgencias.Infrastructure.Persistencia;
@@ -84,6 +85,30 @@ public static class InfrastructureExtensions
             services.AddScoped<IExpedienteReportesCliente, ExpedienteReportesClienteHttp>();
         }
 
+        // Interruptor por módulo (Persona C): aunque UsarSimulados=true, un módulo que ya tiene URL
+        // se puede conectar de verdad con ModulosExternos__Modulos__<Modulo>__UsarHttp=true.
+        // Así se integra un equipo a la vez sin romper los que aún no publican su API.
+        if (usarSimulados)
+        {
+            if (UsarHttp(configuration, nameof(DepartamentoExterno.Quirofano)))
+            {
+                services.AddScoped<IQuirofanoCliente, QuirofanoClienteHttp>();
+            }
+
+            if (UsarHttp(configuration, nameof(DepartamentoExterno.PisoHospitalario)))
+            {
+                services.AddScoped<IPisoHospitalarioCliente, PisoHospitalarioClienteHttp>();
+            }
+
+            if (UsarHttp(configuration, nameof(DepartamentoExterno.ExpedienteClinico)))
+            {
+                services.AddScoped<IExpedienteReportesCliente, ExpedienteReportesClienteHttp>();
+            }
+        }
+
         return services;
     }
+
+    private static bool UsarHttp(IConfiguration configuration, string modulo) =>
+        configuration.GetValue<bool>($"{OpcionesModulosExternos.Seccion}:Modulos:{modulo}:UsarHttp");
 }

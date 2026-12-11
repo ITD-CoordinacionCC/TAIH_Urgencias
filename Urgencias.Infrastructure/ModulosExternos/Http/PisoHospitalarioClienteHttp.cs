@@ -44,7 +44,7 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
         _reloj = reloj ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<DisponibilidadPisoDto>> ObtenerDisponibilidadAsync(
+    public async Task<DisponibilidadPisoDto> ObtenerDisponibilidadAsync(
         CancellationToken cancellationToken = default)
     {
         var json = await ConsultarGetAsync<JsonElement>("/api/camas?estado=LIBRE", cancellationToken);
@@ -144,11 +144,10 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
     }
 
     /// <summary>
-    /// Cuenta las camas libres por servicio.
-    /// [Suposición]: si una cama no trae "servicio", se cuenta como hospitalización.
-    /// Acepta "data" como lista o la lista directa.
+    /// Total de camas libres (Piso no separa por servicio: cualquier cama libre recibe ambos).
+    /// Acepta "data" como lista o la lista directa, y cada cama con o sin "attributes".
     /// </summary>
-    public static IReadOnlyList<DisponibilidadPisoDto> ContarCamasLibres(JsonElement json)
+    public static DisponibilidadPisoDto ContarCamasLibres(JsonElement json)
     {
         var lista = json.ValueKind switch
         {
@@ -159,12 +158,10 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
 
         if (lista.ValueKind != JsonValueKind.Array)
         {
-            return [];
+            return new DisponibilidadPisoDto(0, []);
         }
 
-        var hospitalizacion = 0;
-        var terapia = 0;
-
+        var camas = new List<CamaLibreDto>();
         foreach (var item in lista.EnumerateArray())
         {
             var atributos = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("attributes", out var attr) ? attr : item;
@@ -179,21 +176,10 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
                 continue;
             }
 
-            if (string.Equals(LeerTexto(atributos, "servicio"), "TERAPIA_INTENSIVA", StringComparison.OrdinalIgnoreCase))
-            {
-                terapia++;
-            }
-            else
-            {
-                hospitalizacion++;
-            }
+            camas.Add(new CamaLibreDto(LeerTexto(atributos, "habitacion"), LeerTexto(atributos, "cama")));
         }
 
-        return
-        [
-            new DisponibilidadPisoDto(ServicioDestinoPiso.Hospitalizacion, hospitalizacion),
-            new DisponibilidadPisoDto(ServicioDestinoPiso.TerapiaIntensiva, terapia)
-        ];
+        return new DisponibilidadPisoDto(camas.Count, camas);
     }
 
     private static string? LeerTexto(JsonElement objeto, string nombre)

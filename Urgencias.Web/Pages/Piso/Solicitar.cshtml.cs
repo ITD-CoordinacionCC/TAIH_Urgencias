@@ -25,7 +25,7 @@ public sealed class SolicitarModel : PaginaUrgenciasModel
     [BindProperty]
     public DatosSolicitud Datos { get; set; } = new();
 
-    public IReadOnlyList<DisponibilidadPisoDto> Disponibilidad { get; private set; } = [];
+    public DisponibilidadPisoDto? Disponibilidad { get; private set; }
 
     public EnviarSolicitudPisoResponse? Respuesta { get; private set; }
 
@@ -62,11 +62,11 @@ public sealed class SolicitarModel : PaginaUrgenciasModel
         try
         {
             var resultado = await _sender.Send(new ConsultarDisponibilidadPisoQuery(), cancellationToken);
-            Disponibilidad = resultado is { Exito: true, Valor: not null } ? resultado.Valor : [];
+            Disponibilidad = resultado is { Exito: true } ? resultado.Valor : null;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is not OperationCanceledException)
         {
-            Disponibilidad = [];
+            Disponibilidad = null;
         }
     }
 

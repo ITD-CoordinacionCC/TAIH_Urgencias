@@ -8,15 +8,13 @@
 <h1 class="h3 mb-1">Enviar paciente a Piso Hospitalario</h1>
 <p class="text-muted mb-4">Los diagnósticos se toman de la valoración del paciente. Registra al menos uno antes de enviarlo.</p>
 
-@if (Model.Disponibilidad.Any())
+@if (Model.Disponibilidad is { } disp)
 {
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        @foreach (var d in Model.Disponibilidad)
-        {
-            <span class="badge @(d.CamasDisponibles > 0 ? "text-bg-success" : "text-bg-danger") fs-6">
-                @NombreServicio(d.Servicio): @d.CamasDisponibles disponibles
-            </span>
-        }
+    <div class="mb-3">
+        <span class="badge @(disp.CamasLibres > 0 ? "text-bg-success" : "text-bg-danger") fs-6">
+            @disp.CamasLibres cama(s) libre(s) en Piso
+        </span>
+        <span class="small text-muted ms-2">Piso asigna la cama al recibir la solicitud (hospitalización o terapia intensiva).</span>
     </div>
 }
 else
@@ -81,7 +79,3 @@ else
     </div>
 </form>
 
-@functions {
-    static string NombreServicio(ServicioDestinoPiso s) =>
-        s == ServicioDestinoPiso.TerapiaIntensiva ? "Terapia intensiva" : "Hospitalización";
-}
