@@ -87,6 +87,9 @@ public sealed class IngresoUrgencias
     /// <summary>Medicamentos administrados por Enfermería (CU20).</summary>
     public List<RegistroAdministracionMedicamento> AdministracionesMedicamento { get; init; } = [];
 
+    /// <summary>Recetas prescritas y enviadas a Farmacia (CU19).</summary>
+    public List<RecetaUrgencias> Recetas { get; init; } = [];
+
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }
     public string? ConsultorioAsignadoNombre { get; set; }

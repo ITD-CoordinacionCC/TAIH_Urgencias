@@ -126,4 +126,25 @@ public interface IRegistroClinicoRepositorio
         Guid ingresoId,
         RegistroAdministracionMedicamento administracion,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU19: agrega una receta si el ingreso no está egresado.
+    /// </summary>
+    Task<bool> AgregarRecetaAsync(
+        Guid ingresoId,
+        RecetaUrgencias receta,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU19/CU23: guarda lo que respondió Farmacia sobre la receta.
+    /// </summary>
+    Task<bool> ActualizarEstadoRecetaAsync(
+        Guid ingresoId,
+        Guid recetaId,
+        string? folioFarmacia,
+        string estado,
+        string? mensaje,
+        IReadOnlyList<PartidaSurtida> surtido,
+        DateTimeOffset fechaUtc,
+        CancellationToken cancellationToken = default);
 }

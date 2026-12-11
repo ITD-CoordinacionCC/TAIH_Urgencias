@@ -272,6 +272,50 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         return resultado.MatchedCount > 0;
     }
 
+    public async Task<bool> AgregarRecetaAsync(
+        Guid ingresoId,
+        RecetaUrgencias receta,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(receta);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.Recetas, receta);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> ActualizarEstadoRecetaAsync(
+        Guid ingresoId,
+        Guid recetaId,
+        string? folioFarmacia,
+        string estado,
+        string? mensaje,
+        IReadOnlyList<PartidaSurtida> surtido,
+        DateTimeOffset fechaUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(surtido);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.ElemMatch(i => i.Recetas, r => r.Id == recetaId));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.Recetas.FirstMatchingElement().FolioFarmacia, folioFarmacia)
+            .Set(i => i.Recetas.FirstMatchingElement().EstadoFarmacia, estado)
+            .Set(i => i.Recetas.FirstMatchingElement().MensajeFarmacia, mensaje)
+            .Set(i => i.Recetas.FirstMatchingElement().Surtido, surtido.ToList())
+            .Set(i => i.Recetas.FirstMatchingElement().FechaUltimaActualizacionUtc, fechaUtc);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
     private static FilterDefinition<IngresoUrgencias> FiltroSolicitudSangre(Guid ingresoId, Guid solicitudId) =>
         Builders<IngresoUrgencias>.Filter.And(
             Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
