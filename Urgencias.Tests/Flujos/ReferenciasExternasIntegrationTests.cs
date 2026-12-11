@@ -150,9 +150,10 @@ public sealed class ReferenciasExternasIntegrationTests
 
         var json1 = await r1.Content.ReadAsStringAsync();
         using var doc1 = JsonDocument.Parse(json1);
-        var folioSolicitud = doc1.RootElement.GetProperty("folioSolicitud").GetString()!;
-        var estado = doc1.RootElement.GetProperty("estado").GetString();
-        var fechaTexto = doc1.RootElement.GetProperty("fecha").GetString()!;
+        var atributos1 = doc1.RootElement.GetProperty("data").GetProperty("attributes");
+        var folioSolicitud = atributos1.GetProperty("folioSolicitud").GetString()!;
+        var estado = atributos1.GetProperty("estado").GetString();
+        var fechaTexto = atributos1.GetProperty("fechaSolicitud").GetString()!;
 
         Assert.StartsWith("URG-REF-", folioSolicitud);
         Assert.Equal("SOLICITADA", estado);
@@ -163,13 +164,13 @@ public sealed class ReferenciasExternasIntegrationTests
         Assert.Equal(HttpStatusCode.OK, r2.StatusCode);
 
         using var doc2 = JsonDocument.Parse(await r2.Content.ReadAsStringAsync());
-        Assert.Equal(folioSolicitud, doc2.RootElement.GetProperty("folioSolicitud").GetString());
+        Assert.Equal(folioSolicitud, doc2.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("folioSolicitud").GetString());
 
         // 3. Consulta GET por CE -> 200 OK
         var rGet = await ce.GetAsync($"/api/externa/v1/referencias/{folioSolicitud}");
         Assert.Equal(HttpStatusCode.OK, rGet.StatusCode);
-        var detalle = await rGet.Content.ReadFromJsonAsync<DetalleReferenciaExternaDto>(JsonOpciones);
-        Assert.Equal("SOLICITADA", detalle!.Estado);
+        using var docGet = JsonDocument.Parse(await rGet.Content.ReadAsStringAsync());
+        Assert.Equal("SOLICITADA", docGet.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("estado").GetString());
 
         // 4. Bandeja de Recepción lista la referencia y la marca como RECIBIDA
         var rBandeja = await recepcion.GetAsync("/api/recepcion/referencias?estado=SOLICITADA");
@@ -184,13 +185,73 @@ public sealed class ReferenciasExternasIntegrationTests
 
         // 5. CE vuelve a consultar su folio -> ahora ve RECIBIDA
         var rGet2 = await ce.GetAsync($"/api/externa/v1/referencias/{folioSolicitud}");
-        var detalle2 = await rGet2.Content.ReadFromJsonAsync<DetalleReferenciaExternaDto>(JsonOpciones);
-        Assert.Equal("RECIBIDA", detalle2!.Estado);
+        using var docGet2 = JsonDocument.Parse(await rGet2.Content.ReadAsStringAsync());
+        Assert.Equal("RECIBIDA", docGet2.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("estado").GetString());
 
         // 6. Folio inexistente -> 404 con formato { errors: [{ code, detail }] }
         var r404 = await ce.GetAsync("/api/externa/v1/referencias/URG-REF-NOEXISTE");
         Assert.Equal(HttpStatusCode.NotFound, r404.StatusCode);
         Assert.Contains("REFERENCIA_NO_ENCONTRADA", await r404.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task CU30_AceptaSobreDataAttributesYDiagnosticoComoObjeto()
+    {
+        using var factory = new Cu30WebFactory();
+        var ce = factory.CrearCliente("svc-consulta-externa", RolesUrgencias.Servicio, modulo: "CE");
+
+        var payload = new
+        {
+            data = new
+            {
+                type = "referencia",
+                attributes = new
+                {
+                    moduloOrigen = "CE",
+                    folioReferencia = "CE-2026-0099",
+                    pacienteUuid = Guid.NewGuid(),
+                    motivo = "Dolor torácico opresivo",
+                    diagnostico = new { codigoCie10 = "I20.0", descripcion = "Angina inestable" },
+                    prioridad = "URGENTE",
+                    personalUuid = Guid.NewGuid()
+                }
+            }
+        };
+
+        var respuesta = await ce.PostAsJsonAsync("/api/externa/v1/referencias", payload);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+
+        using var doc = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var data = doc.RootElement.GetProperty("data");
+        Assert.Equal("referencia", data.GetProperty("type").GetString());
+        var atributos = data.GetProperty("attributes");
+        Assert.StartsWith("URG-REF-", atributos.GetProperty("folioSolicitud").GetString());
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$", atributos.GetProperty("fechaSolicitud").GetString()!);
+    }
+
+    [Fact]
+    public async Task CU30_CodigoCie10Invalido_SeRechaza()
+    {
+        using var factory = new Cu30WebFactory();
+        var ce = factory.CrearCliente("svc-consulta-externa", RolesUrgencias.Servicio, modulo: "CE");
+
+        var respuesta = await ce.PostAsJsonAsync("/api/externa/v1/referencias", new
+        {
+            data = new
+            {
+                attributes = new
+                {
+                    moduloOrigen = "CE",
+                    folioReferencia = "CE-2026-0100",
+                    pacienteUuid = Guid.NewGuid(),
+                    motivo = "Prueba",
+                    diagnostico = new { codigoCie10 = "NO-ES-CIE", descripcion = "x" }
+                }
+            }
+        });
+
+        Assert.False(respuesta.IsSuccessStatusCode);
+        Assert.Contains("codigoCie10", await respuesta.Content.ReadAsStringAsync());
     }
 
     [Fact]

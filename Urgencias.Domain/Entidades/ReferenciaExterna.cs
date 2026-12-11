@@ -24,6 +24,9 @@ public sealed class ReferenciaExterna
     public Guid PacienteUuid { get; init; }
     public string Motivo { get; init; } = string.Empty;
     public string? Diagnostico { get; init; }
+
+    /// <summary>Código CIE-10 del diagnóstico cuando Consulta Externa lo manda como objeto { codigoCie10, descripcion }.</summary>
+    public string? DiagnosticoCie10 { get; init; }
     public string Prioridad { get; init; } = "NORMAL";
 
     /// <summary>UUID del médico que refiere (personalUuid del token / payload).</summary>

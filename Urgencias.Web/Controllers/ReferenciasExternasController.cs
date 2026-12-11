@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Urgencias.Application.CasosUso.Referencias.GestionarReferencias;
 using Urgencias.Application.CasosUso.Referencias.RecibirReferenciaExterna;
@@ -32,17 +34,27 @@ public sealed class ReferenciasExternasController : ControllerBase
     [HttpPost]
     [Authorize(Policy = PoliticasSeguridad.ConsultaExternaServicio)]
     public async Task<IActionResult> RecibirReferencia(
-        [FromBody] RecibirReferenciaExternaCommand command,
+        [FromBody] JsonElement cuerpoSolicitud,
         CancellationToken cancellationToken)
     {
+        // Acordado con Consulta Externa: sobre data.attributes y diagnostico como objeto { codigoCie10, descripcion }.
+        var command = LectorReferenciaExterna.Leer(cuerpoSolicitud);
         var resultado = await _sender.Send(command, cancellationToken);
         var valor = resultado.Valor!;
 
         var cuerpo = new
         {
-            folioSolicitud = valor.FolioSolicitud,
-            estado = valor.Estado,
-            fecha = valor.Fecha
+            data = new
+            {
+                type = "referencia",
+                id = valor.FolioSolicitud,
+                attributes = new
+                {
+                    folioSolicitud = valor.FolioSolicitud,
+                    estado = valor.Estado,
+                    fechaSolicitud = valor.Fecha.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+                }
+            }
         };
 
         // Mismo moduloOrigen y folioReferencia -> 200 OK con el folio existente; nueva -> 201 Created.
@@ -69,6 +81,7 @@ public sealed class ReferenciasExternasController : ControllerBase
                 resultado.MensajeError ?? "Referencia no encontrada."));
         }
 
-        return Ok(resultado.Valor);
+        // Mismo sobre del contrato que el POST.
+        return Ok(new { data = new { type = "referencia", id = folio, attributes = resultado.Valor } });
     }
 }

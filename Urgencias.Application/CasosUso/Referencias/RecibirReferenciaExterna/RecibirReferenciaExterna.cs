@@ -25,7 +25,8 @@ public sealed record RecibirReferenciaExternaCommand(
     string Motivo,
     string? Diagnostico,
     string? Prioridad,
-    Guid? PersonalUuid)
+    Guid? PersonalUuid,
+    string? DiagnosticoCie10 = null)
     : ICommand<Resultado<RecibirReferenciaExternaResponse>>;
 
 public sealed record RecibirReferenciaExternaResponse(
@@ -60,6 +61,10 @@ public sealed class RecibirReferenciaExternaValidator : AbstractValidator<Recibi
             .MaximumLength(500)
             .SinOperadoresNoSql()
             .When(c => !string.IsNullOrWhiteSpace(c.Diagnostico));
+
+        RuleFor(c => c.DiagnosticoCie10)
+            .Matches(@"^[A-Za-z][0-9]{2}(\.[0-9A-Za-z]{1,4})?$").WithMessage("diagnostico.codigoCie10 no tiene un formato CIE-10 válido (ej. I10).")
+            .When(c => !string.IsNullOrWhiteSpace(c.DiagnosticoCie10));
 
         RuleFor(c => c.Prioridad)
             .MaximumLength(30)
@@ -98,6 +103,7 @@ public sealed class RecibirReferenciaExternaHandler
             PacienteUuid = request.PacienteUuid,
             Motivo = request.Motivo.Trim(),
             Diagnostico = request.Diagnostico?.Trim(),
+            DiagnosticoCie10 = request.DiagnosticoCie10?.Trim().ToUpperInvariant(),
             Prioridad = string.IsNullOrWhiteSpace(request.Prioridad)
                 ? "NORMAL"
                 : request.Prioridad.Trim().ToUpperInvariant(),
