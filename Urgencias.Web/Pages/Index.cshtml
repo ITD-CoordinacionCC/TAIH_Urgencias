@@ -129,6 +129,10 @@ else
                                     </a>
                                     <a asp-page="/Atencion/Historial" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-dark">Historial</a>
                                     <a asp-page="/Atencion/Estabilizacion" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-danger">Estabilización</a>
+                                    @if (SesionFront.EsEnfermeria(User))
+                                    {
+                                        <a asp-page="/Atencion/Administracion" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-primary">Administrar medicamento</a>
+                                    }
                                     @if (esMedico)
                                     {
                                         <a asp-page="/Valoracion/Notas" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-success">Notas</a>

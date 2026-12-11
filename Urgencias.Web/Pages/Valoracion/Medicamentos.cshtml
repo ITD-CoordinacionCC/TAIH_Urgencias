@@ -1,0 +1,146 @@
+@page
+@using Urgencias.Domain.Enums
+@model MedicamentosModel
+@{
+    ViewData["Title"] = "Medicamentos";
+    var vias = Enum.GetValues<ViaAdministracion>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Prescripción de medicamentos</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+
+@foreach (var r in Model.RevisionAlergias)
+{
+    <div class="alert @(r.Coincidencias.Any() ? "alert-danger" : r.Verificado ? "alert-success" : "alert-warning")" role="status">
+        <strong>@r.Medicamento</strong>:
+        @if (r.Coincidencias.Any())
+        {
+            <span>posible alergia a <strong>@string.Join(", ", r.Coincidencias)</strong>.</span>
+        }
+        else
+        {
+            <span>sin coincidencias.</span>
+        }
+        <div class="small">
+            Alergias del paciente:
+            @if (r.Alergias.Any())
+            {
+                foreach (var alergia in r.Alergias)
+                {
+                    <span class="badge @(r.Coincidencias.Contains(alergia) ? "text-bg-danger" : "text-bg-light border") me-1">@alergia</span>
+                }
+            }
+            else
+            {
+                <span>ninguna registrada</span>
+            }
+        </div>
+        @if (!r.Verificado && !string.IsNullOrWhiteSpace(r.Aviso))
+        {
+            <div class="small fw-semibold">@r.Aviso</div>
+        }
+    </div>
+}
+
+@if (Model.Receta is { } receta)
+{
+    <div class="alert @(receta.PendienteEnvio ? "alert-warning" : "alert-success")" role="status">
+        @if (receta.PendienteEnvio)
+        {
+            <strong>Farmacia no respondió.</strong> <span>La receta quedó guardada; usa "Reintentar" (no se duplica).</span>
+        }
+        else
+        {
+            <span>Receta enviada a Farmacia: <strong class="font-monospace">@receta.FolioFarmacia</strong> · <strong>@receta.EstadoFarmacia</strong></span>
+        }
+        <ul class="small mb-1 mt-2">
+            @foreach (var p in receta.Partidas)
+            {
+                <li>@p.Descripcion · @p.Dosis @p.Via @p.Frecuencia · pedidas @p.Cantidad@(p.Surtida is { } s ? $" · surtidas {s}" : null)</li>
+            }
+        </ul>
+        @foreach (var aviso in receta.Avisos)
+        {
+            <div class="small">@aviso</div>
+        }
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<form method="post" class="card">
+    <div class="card-body">
+        <input type="hidden" asp-for="Folio" />
+        <input type="hidden" asp-for="BorradorId" />
+
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr><th>Medicamento</th><th>Dosis</th><th>Vía</th><th>Frecuencia</th><th style="width:7rem">Cantidad</th></tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Partidas.Count; i++)
+                    {
+                        <tr>
+                            <td>
+                                <label class="visually-hidden" for="partida-@i-clave">Medicamento @(i + 1)</label>
+                                <select id="partida-@i-clave" name="Partidas[@i].Clave" class="form-select">
+                                    <option value="">—</option>
+                                    @foreach (var (clave, nombre) in MedicamentosModel.CuadroBasico)
+                                    {
+                                        <option value="@clave" selected="@(clave == Model.Partidas[i].Clave)">@clave · @nombre</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="Partidas[@i].Dosis" value="@Model.Partidas[i].Dosis" class="form-control" maxlength="50" placeholder="1 g" aria-label="Dosis @(i + 1)" /></td>
+                            <td>
+                                <select name="Partidas[@i].Via" class="form-select" aria-label="Vía @(i + 1)">
+                                    @foreach (var via in vias)
+                                    {
+                                        <option value="@via" selected="@(via == Model.Partidas[i].Via)">@via</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="Partidas[@i].Frecuencia" value="@Model.Partidas[i].Frecuencia" class="form-control" maxlength="50" placeholder="cada 8 horas" aria-label="Frecuencia @(i + 1)" /></td>
+                            <td><input name="Partidas[@i].Cantidad" value="@Model.Partidas[i].Cantidad" type="number" min="1" max="999" class="form-control" aria-label="Cantidad @(i + 1)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Indicaciones" class="form-label">Indicaciones</label>
+            <textarea asp-for="Indicaciones" class="form-control" rows="2" maxlength="1000"></textarea>
+        </div>
+
+        @if (Model.RequiereConfirmarAlergia || Model.ConfirmarPeseAAlergia)
+        {
+            <div class="alert alert-danger">
+                <div class="fw-semibold mb-2">@Model.MensajeAlergia</div>
+                <div class="form-check mb-2">
+                    <input asp-for="ConfirmarPeseAAlergia" class="form-check-input" />
+                    <label asp-for="ConfirmarPeseAAlergia" class="form-check-label">Prescribir de todos modos</label>
+                </div>
+                <label asp-for="JustificacionAlergia" class="form-label small">Justificación clínica</label>
+                <textarea asp-for="JustificacionAlergia" class="form-control" rows="2" maxlength="500"></textarea>
+            </div>
+        }
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" asp-page-handler="Alergias" class="btn btn-outline-danger">Revisar alergias</button>
+            <button type="submit" asp-page-handler="Prescribir" class="btn btn-primary">
+                @(Model.Receta is { PendienteEnvio: true } ? "Reintentar envío a Farmacia" : "Prescribir")
+            </button>
+        </div>
+    </div>
+</form>

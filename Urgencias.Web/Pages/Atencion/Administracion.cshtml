@@ -1,0 +1,64 @@
+@page
+@using Urgencias.Domain.Enums
+@using Urgencias.Web.Front
+@model AdministracionModel
+@{
+    ViewData["Title"] = "Administración de medicamentos";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Administración de medicamentos</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+
+@if (Model.Registrada is { } r)
+{
+    <div class="alert alert-success" role="status">
+        Registrado: <strong>@r.Medicamento</strong> @r.Dosis.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) @r.Unidad, vía @r.Via, a las @HoraFront.Mostrar(r.HoraAdministracionUtc).
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<form method="post" class="row g-3">
+    <input type="hidden" asp-for="Folio" />
+    <div class="col-md-6">
+        <label asp-for="Medicamento" class="form-label">Medicamento</label>
+        <input asp-for="Medicamento" class="form-control" maxlength="200" required />
+    </div>
+    <div class="col-md-3">
+        <label asp-for="ClaveCuadroBasico" class="form-label">Clave del cuadro básico</label>
+        <input asp-for="ClaveCuadroBasico" class="form-control font-monospace" maxlength="30" placeholder="SIM-MED-003" />
+    </div>
+    <div class="col-md-3">
+        <label asp-for="HoraAdministracion" class="form-label">Hora</label>
+        <input asp-for="HoraAdministracion" type="datetime-local" class="form-control" required />
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Dosis" class="form-label">Dosis</label>
+        <input asp-for="Dosis" type="number" min="0.01" step="0.01" class="form-control" required />
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Unidad" class="form-label">Unidad</label>
+        <select asp-for="Unidad" asp-items="Html.GetEnumSelectList<UnidadDosis>()" class="form-select"></select>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Via" class="form-label">Vía</label>
+        <select asp-for="Via" asp-items="Html.GetEnumSelectList<ViaAdministracion>()" class="form-select"></select>
+    </div>
+    <div class="col-12">
+        <label asp-for="Observaciones" class="form-label">Observaciones</label>
+        <input asp-for="Observaciones" class="form-control" maxlength="500" />
+    </div>
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">Registrar administración</button>
+        <a asp-page="/Atencion/Historial" asp-route-folio="@Model.Folio" class="btn btn-outline-secondary ms-2">Ver historial</a>
+    </div>
+</form>

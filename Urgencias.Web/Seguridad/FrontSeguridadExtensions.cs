@@ -17,6 +17,7 @@ public static class FrontSeguridadExtensions
     public const string PoliticaFrontMedico = "FrontUrgenciasMedico";
     public const string PoliticaFrontRecepcion = "FrontUrgenciasRecepcion";
     public const string PoliticaFrontTriage = "FrontUrgenciasTriage";
+    public const string PoliticaFrontEnfermeria = "FrontUrgenciasEnfermeria";
 
     public static IServiceCollection AgregarFrontUrgencias(this IServiceCollection services)
     {
@@ -55,6 +56,12 @@ public static class FrontSeguridadExtensions
                 policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(ctx.User, RolesUrgencias.Recepcionista));
             });
 
+            options.AddPolicy(PoliticaFrontEnfermeria, policy =>
+            {
+                policy.AddAuthenticationSchemes(EsquemaFront);
+                policy.RequireAssertion(ctx => PoliticasSeguridad.TieneAlgunRolPermitido(ctx.User, RolesUrgencias.Enfermeria));
+            });
+
             options.AddPolicy(PoliticaFrontTriage, policy =>
             {
                 policy.AddAuthenticationSchemes(EsquemaFront);
@@ -80,6 +87,7 @@ public static class FrontSeguridadExtensions
             options.Conventions.AuthorizeFolder("/Triage", PoliticaFrontTriage);
             options.Conventions.AuthorizeFolder("/Valoracion", PoliticaFrontMedico);
             options.Conventions.AuthorizeFolder("/Atencion", PoliticaFrontTriage);
+            options.Conventions.AuthorizePage("/Atencion/Administracion", PoliticaFrontEnfermeria);
             options.Conventions.AuthorizeFolder("/Egreso", PoliticaFrontTriage);
             options.Conventions.AuthorizePage("/Egreso/Egresar", PoliticaFrontMedico);
             options.Conventions.AllowAnonymousToPage("/Login");
