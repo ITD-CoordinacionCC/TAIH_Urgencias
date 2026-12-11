@@ -202,4 +202,21 @@ public sealed class ActualizarEstadoSolicitudesHandlerTests
     {
         Assert.Equal(esperado, CodigosBancoSangre.AEstadoGenerico(estadoBanco));
     }
+
+    // Misma traducción que el cliente HTTP de Farmacia (API real) más los estados del simulador.
+    [Theory]
+    [InlineData(CodigosFarmacia.EstadoRecibida, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosFarmacia.EstadoEnValidacion, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosFarmacia.EstadoPendienteEnvio, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosFarmacia.EstadoEntregada, EstadoSolicitud.Atendida)]
+    [InlineData(CodigosFarmacia.EstadoListaParaRecoger, EstadoSolicitud.Atendida)]
+    [InlineData(CodigosFarmacia.EstadoRechazada, EstadoSolicitud.Rechazada)]
+    [InlineData(CodigosFarmacia.EstadoCancelada, EstadoSolicitud.Rechazada)]
+    [InlineData(CodigosFarmacia.EstadoVencida, EstadoSolicitud.Rechazada)]
+    [InlineData(CodigosFarmacia.EstadoParcialConVale, EstadoSolicitud.Aceptada)]
+    [InlineData("entregada", EstadoSolicitud.Atendida)]
+    public void CodigosFarmacia_AEstadoGenerico(string estadoFarmacia, EstadoSolicitud esperado)
+    {
+        Assert.Equal(esperado, CodigosFarmacia.AEstadoGenerico(estadoFarmacia));
+    }
 }
