@@ -1,0 +1,100 @@
+@page
+@using Urgencias.Web.Front
+@model ReporteModel
+@{
+    ViewData["Title"] = "Reporte de atención";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Reporte de atención</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-primary">Consultar</button>
+    </form>
+</div>
+
+@if (Model.Reenvio is { } re)
+{
+    <div class="alert @(re.EstadoEnvio == "ENVIADO" ? "alert-success" : "alert-warning")" role="status">
+        Reenvío: <strong>@re.EstadoEnvio</strong> @re.FolioDocumentoExpediente @re.Aviso
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (Model.Reporte is { } dto)
+{
+    var r = dto.Reporte;
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <div>
+                    <h2 class="h5 mb-1">@dto.NombrePaciente</h2>
+                    <div class="small text-muted"><span class="font-monospace">@r.FolioReferencia</span> · @r.TipoEgreso · egresó @dto.MedicoEgreso</div>
+                </div>
+                <div class="text-end">
+                    <span class="badge @(dto.EstadoEnvio == "ENVIADO" ? "text-bg-success" : dto.EstadoEnvio == "RECHAZADO" ? "text-bg-danger" : "text-bg-warning")">Expediente: @dto.EstadoEnvio</span>
+                    @if (dto.FolioDocumentoExpediente is { } doc)
+                    {
+                        <div class="small font-monospace">@doc</div>
+                    }
+                    @if (dto.MotivoRechazo is { } motivo)
+                    {
+                        <div class="small text-muted">@motivo</div>
+                    }
+                    @if (dto.EstadoEnvio != "ENVIADO" && SesionFront.EsMedico(User))
+                    {
+                        <form method="post" asp-page-handler="Reenviar" class="mt-2">
+                            <input type="hidden" asp-for="Folio" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Reenviar a Expediente</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <dl class="row">
+        <dt class="col-sm-3">Motivo de consulta</dt>
+        <dd class="col-sm-9">@r.MotivoConsulta</dd>
+        <dt class="col-sm-3">Prioridad de triage</dt>
+        <dd class="col-sm-9">@(r.PrioridadTriage ?? "Sin clasificar")</dd>
+        <dt class="col-sm-3">Diagnósticos</dt>
+        <dd class="col-sm-9">
+            @if (r.Diagnosticos.Count == 0)
+            {
+                <span class="text-muted">Sin diagnósticos</span>
+            }
+            @foreach (var d in r.Diagnosticos)
+            {
+                <div><span class="font-monospace">@d.CodigoCie10</span> @d.Descripcion <span class="small text-muted">(@d.Tipo, @d.Certeza)</span></div>
+            }
+        </dd>
+        @if (r.SignosVitales is { } s)
+        {
+            <dt class="col-sm-3">Últimos signos</dt>
+            <dd class="col-sm-9">TA @s.PresionSistolica/@s.PresionDiastolica · FC @s.FrecuenciaCardiaca · FR @s.FrecuenciaRespiratoria · T @s.Temperatura.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) °C · SpO2 @s.SaturacionOxigeno%</dd>
+        }
+        <dt class="col-sm-3">Notas</dt>
+        <dd class="col-sm-9">@(r.NotaInicial is null ? "Sin nota inicial" : "Nota inicial") · @r.NotasEvolucion.Count nota(s) de evolución · @r.Procedimientos.Count procedimiento(s)</dd>
+        @if (!string.IsNullOrWhiteSpace(r.IndicacionesEgreso))
+        {
+            <dt class="col-sm-3">Indicaciones</dt>
+            <dd class="col-sm-9">@r.IndicacionesEgreso</dd>
+        }
+        @if (!string.IsNullOrWhiteSpace(r.FolioDestino) || !string.IsNullOrWhiteSpace(r.UnidadDestino))
+        {
+            <dt class="col-sm-3">Destino</dt>
+            <dd class="col-sm-9">@r.FolioDestino @r.UnidadDestino</dd>
+        }
+        @if (r.Defuncion is { } def)
+        {
+            <dt class="col-sm-3">Defunción (EXP-8)</dt>
+            <dd class="col-sm-9"><span class="font-monospace">@def.CausaDirectaCie10</span> @def.CausaDirectaDescripcion · @def.Observaciones</dd>
+        }
+    </dl>
+}

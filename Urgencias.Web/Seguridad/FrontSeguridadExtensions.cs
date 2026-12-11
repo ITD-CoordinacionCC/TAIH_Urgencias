@@ -78,6 +78,8 @@ public static class FrontSeguridadExtensions
             options.Conventions.AuthorizeFolder("/Triage", PoliticaFrontTriage);
             options.Conventions.AuthorizeFolder("/Valoracion", PoliticaFrontMedico);
             options.Conventions.AuthorizeFolder("/Atencion", PoliticaFrontTriage);
+            options.Conventions.AuthorizeFolder("/Egreso", PoliticaFrontTriage);
+            options.Conventions.AuthorizePage("/Egreso/Egresar", PoliticaFrontMedico);
             options.Conventions.AllowAnonymousToPage("/Login");
             options.Conventions.AllowAnonymousToPage("/Error");
             options.Conventions.AllowAnonymousToPage("/Privacy");

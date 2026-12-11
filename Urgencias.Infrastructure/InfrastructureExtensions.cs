@@ -72,6 +72,7 @@ public static class InfrastructureExtensions
             services.AddSingleton<IQuirofanoCliente, QuirofanoClienteSimulado>();
             services.AddSingleton<IPisoHospitalarioCliente, PisoHospitalarioClienteSimulado>();
             services.AddSingleton<IImagenologiaCliente, ImagenologiaClienteSimulado>();
+            services.AddSingleton<IExpedienteReportesCliente, ExpedienteReportesClienteSimulado>();
         }
         else
         {
@@ -80,6 +81,7 @@ public static class InfrastructureExtensions
             services.AddScoped<IQuirofanoCliente, QuirofanoClienteHttp>();
             services.AddScoped<IPisoHospitalarioCliente, PisoHospitalarioClienteHttp>();
             services.AddScoped<IImagenologiaCliente, ImagenologiaClienteHttp>();
+            services.AddScoped<IExpedienteReportesCliente, ExpedienteReportesClienteHttp>();
         }
 
         return services;

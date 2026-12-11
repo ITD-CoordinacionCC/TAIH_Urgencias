@@ -1,0 +1,96 @@
+@page
+@using Urgencias.Domain.Enums
+@model EgresarModel
+@{
+    ViewData["Title"] = "Egreso";
+    var tipos = new[]
+    {
+        (TipoEgreso.AltaDomicilio, "Alta a domicilio"),
+        (TipoEgreso.TrasladoPiso, "Traslado a piso / terapia intensiva"),
+        (TipoEgreso.TrasladoQuirofano, "Traslado a quirófano"),
+        (TipoEgreso.ReferenciaOtraUnidad, "Referencia a otra unidad"),
+        (TipoEgreso.AltaVoluntaria, "Alta voluntaria"),
+        (TipoEgreso.Defuncion, "Defunción")
+    };
+}
+
+<h1 class="h3 mb-1">Egreso del paciente</h1>
+<p class="text-muted mb-3">Cierra el folio y manda el reporte de atención a Expediente Clínico.</p>
+
+@if (Model.Respuesta is { } r)
+{
+    <div class="alert @(r.EstadoEnvioExpediente == "ENVIADO" ? "alert-success" : "alert-warning")" role="status">
+        Folio <strong class="font-monospace">@r.Folio</strong> egresado.
+        @if (r.EstadoEnvioExpediente == "ENVIADO")
+        {
+            <span>Reporte recibido por Expediente (<span class="font-monospace">@r.FolioDocumentoExpediente</span>).</span>
+        }
+        else
+        {
+            <span>Reporte a Expediente: <strong>@r.EstadoEnvioExpediente</strong>. @r.AvisoExpediente</span>
+        }
+        <div class="mt-2">
+            <a asp-page="/Egreso/Reporte" asp-route-folio="@r.Folio" class="alert-link">Ver reporte de atención</a>
+            · <a asp-page="/Index" class="alert-link">Volver al tablero</a>
+        </div>
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<form method="post" class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="Folio" class="form-label">Folio de ingreso</label>
+        <input asp-for="Folio" class="form-control font-monospace" maxlength="50" required />
+    </div>
+    <div class="col-md-8">
+        <label asp-for="Datos.Tipo" class="form-label">Tipo de egreso</label>
+        <select asp-for="Datos.Tipo" class="form-select">
+            @foreach (var (valor, texto) in tipos)
+            {
+                <option value="@valor">@texto</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Datos.IndicacionesEgreso" class="form-label">Indicaciones de egreso</label>
+        <textarea asp-for="Datos.IndicacionesEgreso" class="form-control" rows="3" maxlength="2000"></textarea>
+        <div class="form-text">Obligatorias en alta a domicilio (medicamentos, cuidados, signos de alarma).</div>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Datos.FolioDestino" class="form-label">Folio de Piso o Quirófano (traslados)</label>
+        <input asp-for="Datos.FolioDestino" class="form-control font-monospace" maxlength="30" placeholder="PH-RC-... o QX-SOL-..." />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Datos.UnidadDestino" class="form-label">Unidad destino (referencia)</label>
+        <input asp-for="Datos.UnidadDestino" class="form-control" maxlength="200" />
+    </div>
+
+    <fieldset class="col-12 border rounded p-3">
+        <legend class="fs-6 float-none w-auto px-2 mb-0">Solo defunción (EXP-8)</legend>
+        <div class="row g-2">
+            <div class="col-md-4">
+                <label asp-for="Datos.FechaHoraDefuncion" class="form-label small">Fecha y hora</label>
+                <input asp-for="Datos.FechaHoraDefuncion" type="datetime-local" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Datos.CausaDefuncionCie10" class="form-label small">Causa directa (CIE-10)</label>
+                <input asp-for="Datos.CausaDefuncionCie10" class="form-control font-monospace text-uppercase" maxlength="10" placeholder="I46.9" />
+            </div>
+            <div class="col-md-5">
+                <label asp-for="Datos.Observaciones" class="form-label small">Observaciones</label>
+                <input asp-for="Datos.Observaciones" class="form-control" maxlength="1000" />
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-danger">Egresar paciente</button>
+        <a asp-page="/Index" class="btn btn-outline-secondary ms-2">Cancelar</a>
+    </div>
+</form>
