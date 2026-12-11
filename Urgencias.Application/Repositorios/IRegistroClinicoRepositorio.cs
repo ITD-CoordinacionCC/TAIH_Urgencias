@@ -167,4 +167,12 @@ public interface IRegistroClinicoRepositorio
         string? resultado,
         DateTimeOffset fechaUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU16: agrega un consentimiento informado si el ingreso no está egresado.
+    /// </summary>
+    Task<bool> AgregarConsentimientoInformadoAsync(
+        Guid ingresoId,
+        ConsentimientoInformado consentimiento,
+        CancellationToken cancellationToken = default);
 }

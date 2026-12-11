@@ -93,6 +93,9 @@ public sealed class IngresoUrgencias
     /// <summary>Estudios pedidos a Imagenología (CU22). CU23 consulta su estado.</summary>
     public List<SolicitudEstudioImagenRegistro> SolicitudesImagen { get; init; } = [];
 
+    /// <summary>Consentimientos informados para procedimientos de Quirófano (CU16).</summary>
+    public List<ConsentimientoInformado> ConsentimientosInformados { get; init; } = [];
+
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }
     public string? ConsultorioAsignadoNombre { get; set; }

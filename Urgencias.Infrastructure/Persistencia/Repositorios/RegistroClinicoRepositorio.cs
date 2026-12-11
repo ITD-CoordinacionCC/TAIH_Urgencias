@@ -360,6 +360,23 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         return respuesta.MatchedCount > 0;
     }
 
+    public async Task<bool> AgregarConsentimientoInformadoAsync(
+        Guid ingresoId,
+        ConsentimientoInformado consentimiento,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(consentimiento);
+
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.ConsentimientosInformados, consentimiento);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
     private static FilterDefinition<IngresoUrgencias> FiltroSolicitudSangre(Guid ingresoId, Guid solicitudId) =>
         Builders<IngresoUrgencias>.Filter.And(
             Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
