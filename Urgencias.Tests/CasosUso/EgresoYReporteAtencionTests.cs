@@ -343,6 +343,9 @@ public sealed class EgresoYReporteAtencionTests
             new[] { "URG-20261210-70000016-NI", "URG-20261210-70000016-EV01", "URG-20261210-70000016-EV02", "URG-20261210-70000016-REP" },
             paquete.Documentos.Select(d => d.FolioReferencia).ToArray());
         Assert.Equal("CONSULTA", paquete.Documentos[0].TipoNota);
+        var payloadNota = JsonSerializer.Serialize(ExpedienteReportesClienteHttp.CrearPayloadDocumento(paquete.Documentos[0]));
+        Assert.Contains("\"tipoDocumento\":\"NOTA_MEDICA\",\"tipoNota\":\"CONSULTA\"", payloadNota);
+        Assert.Null(paquete.Documentos[3].TipoNota);
         Assert.Equal(Guid.Parse("11111111-aaaa-4aaa-8aaa-111111111111"), paquete.Documentos[0].AutorPersonalUuid);
         Assert.Equal("EVOLUCION", paquete.Documentos[1].TipoNota);
         Assert.Null(paquete.Fallecimiento);
@@ -383,6 +386,7 @@ public sealed class EgresoYReporteAtencionTests
         Assert.Equal("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23", a.GetProperty("autorPersonalUuid").GetString());
         Assert.Equal("2026-12-10T20:00:00", a.GetProperty("fechaHora").GetString());
         Assert.False(a.TryGetProperty("claveOrigen", out _));
+        Assert.Equal(JsonValueKind.Null, a.GetProperty("tipoNota").ValueKind);
 
         var c = a.GetProperty("contenido");
         Assert.Equal("2026-12-10T14:00:00", c.GetProperty("fechaIngreso").GetString());

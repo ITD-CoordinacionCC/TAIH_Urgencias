@@ -92,7 +92,7 @@ public sealed class ExpedienteReportesClienteHttp : ClienteModuloExternoHttpBase
                 folioReferencia = d.FolioReferencia,
                 pacienteUuid = d.PacienteUuid.ToString("D"),
                 tipoDocumento = d.TipoDocumento,
-                // [Suposición]: tipoNota también afuera, además de dentro de contenido, hasta que Expediente confirme dónde lo lee.
+                // Confirmado por Expediente: tipoNota va afuera; en documentos que no son NOTA_MEDICA (-REP) va en null.
                 tipoNota = d.TipoNota,
                 autorPersonalUuid = d.AutorPersonalUuid?.ToString("D"),
                 fechaHora = HoraMexico.Formatear(d.FechaHoraUtc),
