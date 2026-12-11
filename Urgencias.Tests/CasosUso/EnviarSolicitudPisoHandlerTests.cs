@@ -72,12 +72,12 @@ public sealed class EnviarSolicitudPisoHandlerTests
         var ingreso = CrearIngreso("URG-20261210-50000001");
         ConIngreso(ingreso);
         _piso.EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>())
-            .Returns(new AcuseSolicitudIngresoPiso("HOS-SOL-2026-000012", "SOLICITADA", null));
+            .Returns(new AcuseSolicitudIngresoPiso("PH-RC-2026-000012", "SOLICITADA", null));
 
         var resultado = await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
 
         Assert.True(resultado.Exito);
-        Assert.Equal("HOS-SOL-2026-000012", resultado.Valor!.FolioSolicitudPiso);
+        Assert.Equal("PH-RC-2026-000012", resultado.Valor!.FolioSolicitudPiso);
         Assert.False(resultado.Valor.Pendiente);
 
         await _piso.Received(1).EnviarSolicitudIngresoAsync(
@@ -111,7 +111,7 @@ public sealed class EnviarSolicitudPisoHandlerTests
         });
         ConIngreso(ingreso);
         _piso.EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>())
-            .Returns(new AcuseSolicitudIngresoPiso("HOS-SOL-2026-000020", "SOLICITADA", null));
+            .Returns(new AcuseSolicitudIngresoPiso("PH-RC-2026-000020", "SOLICITADA", null));
 
         await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
 
@@ -322,7 +322,7 @@ public sealed class EnviarSolicitudPisoHandlerTests
             .ThrowsAsync(new HttpRequestException("caído"));
         var handler = new ConsultarSolicitudPisoHandler(_piso);
 
-        var resultado = await handler.Handle(new ConsultarSolicitudPisoQuery("HOS-SOL-1"), CancellationToken.None);
+        var resultado = await handler.Handle(new ConsultarSolicitudPisoQuery("PH-RC-1"), CancellationToken.None);
 
         Assert.False(resultado.Exito);
         Assert.Equal("PISO_NO_DISPONIBLE", resultado.CodigoError);

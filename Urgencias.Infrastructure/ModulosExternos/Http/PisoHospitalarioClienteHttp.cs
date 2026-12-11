@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Urgencias.Application.ModulosExternos;
@@ -10,21 +12,27 @@ using Urgencias.Domain.Enums;
 namespace Urgencias.Infrastructure.ModulosExternos.Http;
 
 /// <summary>
-/// Cliente HTTP de Piso Hospitalario (equipo 3, puerto 5106 según el contrato general).
-/// [Suposición]: rutas propuestas por Urgencias con el mismo patrón que Quirófano; se ajustan
-/// cuando Piso publique su contrato. Token, 5 s, reintentos y registro previo vienen de la base.
-/// - GET  /api/externa/v1/camas/disponibles
-/// - POST /api/externa/v1/solicitudes-ingreso
-/// - GET  /api/externa/v1/solicitudes-ingreso/{folioSolicitud}
+/// Cliente HTTP de Piso Hospitalario (equipo 3), con las rutas que Piso confirmó el 10 dic 2026:
+/// - GET  /api/camas?estado=LIBRE              (habitación, cama, estado)
+/// - POST /api/reservas-cama                   (claveOrigen evita duplicados: un reintento responde 200 con el mismo folio)
+/// - GET  /api/reservas-cama/{folioReserva}    SOLICITADA → ASIGNADA (habitación y cama) → PACIENTE_INGRESADO, o RECHAZADA
+/// Terapia intensiva es parte de Piso: mismo POST con servicio TERAPIA_INTENSIVA.
+/// El diagnóstico va como un solo texto (código CIE-10 y descripción del principal).
+/// Token: hoy Piso entra sin token (TokenUrl vacío en el .env); después usará el de Seguridad con rol SERVICIO.
 /// </summary>
 public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, IPisoHospitalarioCliente
 {
+    private const string FormatoFechaLocal = "yyyy-MM-dd'T'HH:mm:ss";
+
+    private readonly TimeProvider _reloj;
+
     public PisoHospitalarioClienteHttp(
         IHttpClientFactory httpClientFactory,
         IGestorTokenModuloExterno gestorToken,
         ISolicitudExternaRepositorio solicitudRepositorio,
         IOptionsMonitor<OpcionesModulosExternos> opciones,
-        ILogger<PisoHospitalarioClienteHttp> logger)
+        ILogger<PisoHospitalarioClienteHttp> logger,
+        TimeProvider? reloj = null)
         : base(
             DepartamentoExterno.PisoHospitalario,
             httpClientFactory,
@@ -33,20 +41,14 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
             opciones,
             logger)
     {
+        _reloj = reloj ?? TimeProvider.System;
     }
 
     public async Task<IReadOnlyList<DisponibilidadPisoDto>> ObtenerDisponibilidadAsync(
         CancellationToken cancellationToken = default)
     {
-        var sobre = await ConsultarGetAsync<Sobre<List<AtributosDisponibilidad>>>(
-            "/api/externa/v1/camas/disponibles",
-            cancellationToken);
-
-        return (sobre?.Data?.Attributes ?? [])
-            .Select(a => (Servicio: LeerServicio(a.Servicio), a.CamasDisponibles))
-            .Where(a => a.Servicio is not null)
-            .Select(a => new DisponibilidadPisoDto(a.Servicio!.Value, a.CamasDisponibles))
-            .ToList();
+        var json = await ConsultarGetAsync<JsonElement>("/api/camas?estado=LIBRE", cancellationToken);
+        return ContarCamasLibres(json);
     }
 
     public async Task<AcuseSolicitudIngresoPiso> EnviarSolicitudIngresoAsync(
@@ -69,24 +71,21 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
         {
             data = new
             {
-                type = "solicitudIngreso",
+                type = "reservaCama",
                 attributes = new
                 {
                     moduloOrigen = RolesUrgencias.CodigoModuloUrgencias,
                     claveOrigen = solicitud.ClaveOrigen.ToString("D"),
                     folioReferencia = solicitud.FolioReferencia,
                     pacienteUuid = solicitud.PacienteUuid.ToString("D"),
+                    servicio = EscribirServicio(solicitud.ServicioDestino),
+                    // Urgencias lo manda en cuanto el médico decide el ingreso: "ahora", en hora local sin zona.
+                    fechaIngresoEstimada = _reloj.GetLocalNow().ToString(FormatoFechaLocal, CultureInfo.InvariantCulture),
                     medicoSolicitanteUuid = solicitud.MedicoSolicitanteUuid.ToString("D"),
-                    servicioDestino = EscribirServicio(solicitud.ServicioDestino),
-                    diagnosticos = solicitud.Diagnosticos.Select(d => new
-                    {
-                        codigoCie10 = d.CodigoCie10,
-                        descripcion = d.Descripcion,
-                        tipo = d.Tipo,
-                        certeza = d.Certeza
-                    }),
-                    prioridad = solicitud.EsUrgente ? "URGENTE" : "NORMAL",
+                    diagnosticoIngreso = DiagnosticoIngreso(solicitud.Diagnosticos),
                     motivo = solicitud.Motivo,
+                    prioridad = solicitud.EsUrgente ? "URGENTE" : "NORMAL",
+                    // Piso dijo que puede recibirlos aunque no los guarda.
                     edadPaciente = solicitud.EdadPaciente,
                     pacienteEmbarazada = solicitud.PacienteEmbarazada,
                     sangreEstabilizacion = solicitud.SangreEstabilizacion
@@ -94,27 +93,27 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
             }
         };
 
-        var (_, sobre) = await EnviarConRegistroPrevioAsync<object, Sobre<AtributosAcuse>>(
+        var (_, sobre) = await EnviarConRegistroPrevioAsync<object, Sobre<AtributosReserva>>(
             registro,
-            "/api/externa/v1/solicitudes-ingreso",
+            "/api/reservas-cama",
             payload,
-            r => (r.Data?.Attributes?.FolioSolicitud,
+            r => (r.Data?.Attributes?.FolioReserva,
                   MapearEstado(r.Data?.Attributes?.Estado),
                   r.Data?.Attributes?.Estado),
             cancellationToken);
 
         var a = sobre?.Data?.Attributes
-            ?? throw new HttpRequestException("Piso Hospitalario respondió sin datos de la solicitud.");
+            ?? throw new HttpRequestException("Piso Hospitalario respondió sin datos de la reserva.");
 
-        return new AcuseSolicitudIngresoPiso(a.FolioSolicitud ?? string.Empty, a.Estado ?? "SOLICITADA", a.FechaSolicitud);
+        return new AcuseSolicitudIngresoPiso(a.FolioReserva ?? string.Empty, a.Estado ?? "SOLICITADA", null);
     }
 
     public async Task<EstadoSolicitudIngresoPisoDto?> ConsultarSolicitudAsync(
         string folioSolicitud,
         CancellationToken cancellationToken = default)
     {
-        var sobre = await ConsultarGetAsync<Sobre<AtributosEstado>>(
-            $"/api/externa/v1/solicitudes-ingreso/{Uri.EscapeDataString(folioSolicitud)}",
+        var sobre = await ConsultarGetAsync<Sobre<AtributosReserva>>(
+            $"/api/reservas-cama/{Uri.EscapeDataString(folioSolicitud)}",
             cancellationToken);
 
         var a = sobre?.Data?.Attributes;
@@ -123,29 +122,139 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
             return null;
         }
 
-        var cama = a.Cama is null || string.IsNullOrWhiteSpace(a.Cama.ClaveCama)
-            ? null
-            : new CamaAsignadaDto(a.Cama.ClaveCama, a.Cama.Servicio, a.Cama.FechaAsignacion);
-
         return new EstadoSolicitudIngresoPisoDto(
-            a.FolioSolicitud ?? folioSolicitud, a.FolioReferencia, a.Estado ?? string.Empty, a.MotivoRechazo, cama);
+            a.FolioReserva ?? folioSolicitud,
+            a.FolioReferencia,
+            a.Estado ?? string.Empty,
+            a.MotivoRechazo,
+            DescribirCama(a));
+    }
+
+    /// <summary>Texto único que pide Piso: "J18.9 Neumonía, no especificada" (el diagnóstico principal).</summary>
+    public static string? DiagnosticoIngreso(IReadOnlyList<DiagnosticoContrato> diagnosticos)
+    {
+        var principal = diagnosticos.FirstOrDefault(d => d.Tipo == "PRINCIPAL") ?? diagnosticos.FirstOrDefault();
+        if (principal is null)
+        {
+            return null;
+        }
+
+        var texto = $"{principal.CodigoCie10} {principal.Descripcion}".Trim();
+        return texto.Length <= 250 ? texto : texto[..250];
+    }
+
+    /// <summary>
+    /// Cuenta las camas libres por servicio.
+    /// [Suposición]: si una cama no trae "servicio", se cuenta como hospitalización.
+    /// Acepta "data" como lista o la lista directa.
+    /// </summary>
+    public static IReadOnlyList<DisponibilidadPisoDto> ContarCamasLibres(JsonElement json)
+    {
+        var lista = json.ValueKind switch
+        {
+            JsonValueKind.Array => json,
+            JsonValueKind.Object when json.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array => data,
+            _ => default
+        };
+
+        if (lista.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var hospitalizacion = 0;
+        var terapia = 0;
+
+        foreach (var item in lista.EnumerateArray())
+        {
+            var atributos = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("attributes", out var attr) ? attr : item;
+            if (atributos.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var estado = LeerTexto(atributos, "estado");
+            if (estado is not null && !string.Equals(estado, "LIBRE", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (string.Equals(LeerTexto(atributos, "servicio"), "TERAPIA_INTENSIVA", StringComparison.OrdinalIgnoreCase))
+            {
+                terapia++;
+            }
+            else
+            {
+                hospitalizacion++;
+            }
+        }
+
+        return
+        [
+            new DisponibilidadPisoDto(ServicioDestinoPiso.Hospitalizacion, hospitalizacion),
+            new DisponibilidadPisoDto(ServicioDestinoPiso.TerapiaIntensiva, terapia)
+        ];
+    }
+
+    private static string? LeerTexto(JsonElement objeto, string nombre)
+    {
+        foreach (var propiedad in objeto.EnumerateObject())
+        {
+            if (string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+            {
+                return propiedad.Value.ValueKind switch
+                {
+                    JsonValueKind.String => propiedad.Value.GetString(),
+                    JsonValueKind.Number => propiedad.Value.GetRawText(),
+                    _ => null
+                };
+            }
+        }
+
+        return null;
+    }
+
+    private static CamaAsignadaDto? DescribirCama(AtributosReserva a)
+    {
+        var habitacion = Texto(a.Habitacion);
+        var cama = Texto(a.Cama);
+        if (habitacion is null && cama is null)
+        {
+            return null;
+        }
+
+        var clave = habitacion is not null && cama is not null
+            ? $"Habitación {habitacion} · Cama {cama}"
+            : habitacion is not null ? $"Habitación {habitacion}" : $"Cama {cama}";
+
+        return new CamaAsignadaDto(clave, a.Servicio, null);
+    }
+
+    /// <summary>habitación y cama pueden venir como número, texto u objeto con "numero"/"codigo".</summary>
+    private static string? Texto(JsonElement? valor)
+    {
+        if (valor is not { } v)
+        {
+            return null;
+        }
+
+        return v.ValueKind switch
+        {
+            JsonValueKind.String => string.IsNullOrWhiteSpace(v.GetString()) ? null : v.GetString(),
+            JsonValueKind.Number => v.GetRawText(),
+            JsonValueKind.Object => LeerTexto(v, "numero") ?? LeerTexto(v, "codigo") ?? LeerTexto(v, "nombre"),
+            _ => null
+        };
     }
 
     private static string EscribirServicio(ServicioDestinoPiso servicio) =>
         servicio == ServicioDestinoPiso.TerapiaIntensiva ? "TERAPIA_INTENSIVA" : "HOSPITALIZACION";
 
-    private static ServicioDestinoPiso? LeerServicio(string? servicio) => servicio?.ToUpperInvariant() switch
-    {
-        "HOSPITALIZACION" => ServicioDestinoPiso.Hospitalizacion,
-        "TERAPIA_INTENSIVA" => ServicioDestinoPiso.TerapiaIntensiva,
-        _ => null
-    };
-
     private static EstadoSolicitudExternaRegistro MapearEstado(string? estado) => estado?.ToUpperInvariant() switch
     {
         "RECHAZADA" => EstadoSolicitudExternaRegistro.Rechazada,
         "CANCELADA" => EstadoSolicitudExternaRegistro.Cancelada,
-        "CAMA_ASIGNADA" => EstadoSolicitudExternaRegistro.Atendida,
+        "ASIGNADA" or "PACIENTE_INGRESADO" => EstadoSolicitudExternaRegistro.Atendida,
         _ => EstadoSolicitudExternaRegistro.Enviada
     };
 
@@ -153,16 +262,12 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
 
     private sealed record DatosSobre<T>(string? Type, T? Attributes);
 
-    private sealed record AtributosDisponibilidad(string? Servicio, int CamasDisponibles);
-
-    private sealed record AtributosAcuse(string? FolioSolicitud, string? Estado, DateTime? FechaSolicitud);
-
-    private sealed record AtributosEstado(
-        string? FolioSolicitud,
+    private sealed record AtributosReserva(
+        string? FolioReserva,
         string? FolioReferencia,
+        string? Servicio,
         string? Estado,
         string? MotivoRechazo,
-        AtributosCama? Cama);
-
-    private sealed record AtributosCama(string? ClaveCama, string? Servicio, DateTime? FechaAsignacion);
+        JsonElement? Habitacion,
+        JsonElement? Cama);
 }

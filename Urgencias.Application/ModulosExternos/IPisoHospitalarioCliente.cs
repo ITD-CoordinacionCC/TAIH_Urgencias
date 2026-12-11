@@ -5,7 +5,7 @@ namespace Urgencias.Application.ModulosExternos;
 /// <summary>
 /// Contrato hacia Piso Hospitalario (equipo 3), CU25.
 /// Igual que Quirófano: Piso no manda avisos; Urgencias consulta el estado con el folio.
-/// [Suposición]: rutas y campos propuestos por Urgencias mientras Piso publica su contrato.
+/// Rutas confirmadas por Piso: /api/camas, /api/reservas-cama y /api/reservas-cama/{folioReserva}.
 /// </summary>
 public interface IPisoHospitalarioCliente
 {

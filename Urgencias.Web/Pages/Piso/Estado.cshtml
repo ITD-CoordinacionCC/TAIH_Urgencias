@@ -8,7 +8,7 @@
 
 <form method="get" class="d-flex flex-wrap gap-2 mb-4">
     <label for="folio" class="visually-hidden">Folio de Piso</label>
-    <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace w-auto" maxlength="30" placeholder="HOS-SOL-2026-000012" required />
+    <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace w-auto" maxlength="30" placeholder="PH-RC-2026-000001" required />
     <button type="submit" class="btn btn-primary">Consultar</button>
 </form>
 
@@ -56,7 +56,7 @@
 @functions {
     static string ClaseEstado(string estado) => estado switch
     {
-        "CAMA_ASIGNADA" or "ACEPTADA" => "text-bg-success",
+        "ASIGNADA" or "PACIENTE_INGRESADO" => "text-bg-success",
         "RECHAZADA" or "CANCELADA" => "text-bg-danger",
         _ => "text-bg-secondary"
     };

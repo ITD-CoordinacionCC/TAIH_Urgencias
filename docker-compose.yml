@@ -27,6 +27,8 @@ x-api-replica: &api-replica
   environment:
     # Estas tres ganan sobre el .env: dentro de Docker la API siempre usa los nombres de los nodos.
     ASPNETCORE_URLS: http://+:5111
+    # Hora local de México: el contrato pide fechas locales sin zona (p. ej. fechaIngresoEstimada de Piso).
+    TZ: America/Mexico_City
     DataProtection__RutaLlaves: /app/llaves
     MongoDb__ConnectionString: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0&authSource=admin
   volumes:

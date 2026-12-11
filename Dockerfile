@@ -22,6 +22,11 @@ RUN dotnet publish Urgencias.Web/Urgencias.Web.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
+# Zonas horarias: el contrato pide fechas en hora local de México (TZ se fija en docker-compose).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
 # Carpeta de llaves compartidas entre réplicas (volumen). Se crea con el usuario sin privilegios.
 RUN mkdir -p /app/llaves && chown "$APP_UID" /app/llaves
 

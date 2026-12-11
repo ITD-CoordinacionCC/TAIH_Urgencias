@@ -19,7 +19,7 @@ public sealed record DisponibilidadPisoDto(
 
 /// <summary>
 /// Lo que Urgencias manda a Piso Hospitalario (CU25).
-/// [Suposición]: contrato propuesto por Urgencias, mismo patrón que Quirófano; Piso aún no lo confirma.
+/// Piso confirmó su contrato el 10 dic 2026 (POST /api/reservas-cama); el cliente HTTP lo traduce a su formato.
 /// </summary>
 public sealed record SolicitudIngresoPiso(
     Guid ClaveOrigen,
@@ -48,7 +48,7 @@ public sealed record CamaAsignadaDto(
 
 /// <summary>
 /// Estado de una solicitud de ingreso a Piso.
-/// [Suposición]: SOLICITADA, ACEPTADA, CAMA_ASIGNADA, RECHAZADA, CANCELADA.
+/// Estados de Piso: SOLICITADA → ASIGNADA (habitación y cama) → PACIENTE_INGRESADO, o RECHAZADA.
 /// </summary>
 public sealed record EstadoSolicitudIngresoPisoDto(
     string FolioSolicitud,
