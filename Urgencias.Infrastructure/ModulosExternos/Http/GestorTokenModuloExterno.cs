@@ -44,6 +44,13 @@ public sealed class GestorTokenModuloExterno : IGestorTokenModuloExterno
         CancellationToken cancellationToken = default)
     {
         var config = _opciones.CurrentValue.ObtenerPara(modulo);
+
+        // Pruebas entre equipos: un token de servicio entregado a mano (ver OpcionesModuloExterno.TokenFijo).
+        if (!string.IsNullOrWhiteSpace(config.TokenFijo))
+        {
+            return config.TokenFijo.Trim();
+        }
+
         if (string.IsNullOrWhiteSpace(config.TokenUrl))
         {
             return null;

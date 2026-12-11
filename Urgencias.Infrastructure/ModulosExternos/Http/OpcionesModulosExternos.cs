@@ -47,6 +47,12 @@ public sealed class OpcionesModuloExterno
     /// <summary>Secreto de cliente otorgado por el módulo destino (vía variable de entorno, nunca en git).</summary>
     public string ClientSecret { get; set; } = string.Empty;
 
+    /// <summary>
+    /// SOLO PRUEBAS: token de servicio que entrega el otro equipo para probar hoy (dura ~60 min).
+    /// Si viene, se usa tal cual en vez de pedirlo a TokenUrl. Va únicamente en el .env, nunca en el repositorio.
+    /// </summary>
+    public string? TokenFijo { get; set; }
+
     public string? Scope { get; set; }
 
     /// <summary>UUID del área solicitante (usado por Almacén; si viene en Urgencias:AreaSolicitanteId se copia aquí).</summary>

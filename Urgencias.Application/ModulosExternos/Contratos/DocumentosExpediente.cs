@@ -61,6 +61,9 @@ public static class PaqueteExpedienteMapeo
         var egreso = ingreso.Egreso
             ?? throw new InvalidOperationException("Los documentos para Expediente se arman al egresar al paciente.");
 
+        // Expediente exige autorPersonalUuid en todo documento: si una nota no lo trae, firma el médico que egresa.
+        var autorRespaldo = egreso.PersonalUuid ?? ingreso.Valoracion?.MedicoPersonalUuid;
+
         var documentos = new List<DocumentoClinicoExpediente>();
         string? folioNotaInicial = null;
 
@@ -72,7 +75,7 @@ public static class PaqueteExpedienteMapeo
                 ingreso.PacienteUuid,
                 TipoNotaMedica,
                 NotaConsulta,
-                n.PersonalUuid,
+                n.PersonalUuid ?? autorRespaldo,
                 n.FechaRegistroUtc,
                 new
                 {
@@ -100,7 +103,7 @@ public static class PaqueteExpedienteMapeo
                 ingreso.PacienteUuid,
                 TipoNotaMedica,
                 NotaEvolucion,
-                e.PersonalUuid,
+                e.PersonalUuid ?? autorRespaldo,
                 e.FechaRegistroUtc,
                 new
                 {
@@ -119,7 +122,7 @@ public static class PaqueteExpedienteMapeo
             ingreso.PacienteUuid,
             TipoReporte,
             null,
-            egreso.PersonalUuid ?? ingreso.Valoracion?.MedicoPersonalUuid,
+            autorRespaldo,
             egreso.FechaEgresoUtc,
             new
             {
@@ -178,6 +181,6 @@ public static class PaqueteExpedienteMapeo
             glucosa = s.GlucosaMgDl,
             escalaGlasgow = s.EscalaGlasgow,
             escalaDolor = s.EscalaDolorEva,
-            fecha = HoraMexico.Formatear(s.FechaRegistroUtc)
+            fechaToma = HoraMexico.Formatear(s.FechaRegistroUtc)
         };
 }
