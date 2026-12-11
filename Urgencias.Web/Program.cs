@@ -33,6 +33,8 @@ builder.Services.AddOutputCache(options =>
 builder.Services.AddControllers();
 // Front Razor Pages (Persona C): sesión con cookie a partir del JWT, antiforgery y rechazo por defecto.
 builder.Services.AgregarFrontUrgencias();
+// Inicio de sesión único con Seguridad (OIDC + PKCE); solo se activa si el .env trae Seguridad__ClientId y su secreto.
+builder.Services.AgregarSsoSeguridad(builder.Configuration);
 // 3 réplicas detrás de nginx: llaves compartidas para cookies y CSRF (Persona C).
 builder.Services.AgregarLlavesCompartidas(builder.Configuration);
 

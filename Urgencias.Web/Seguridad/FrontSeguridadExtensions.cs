@@ -5,7 +5,7 @@ namespace Urgencias.Web.Seguridad;
 
 /// <summary>
 /// Seguridad del front Razor Pages (Persona C):
-/// - Sesión con cookie HttpOnly + SameSite=Strict, creada a partir del JWT de Seguridad Informática.
+/// - Sesión con cookie HttpOnly + SameSite=Lax, creada a partir del JWT de Seguridad Informática.
 /// - Antiforgery (CSRF) en todos los formularios POST (Razor Pages lo valida automáticamente).
 /// - Rechazo por defecto: toda página exige un rol válido de Urgencias, salvo Login, Error y Privacy.
 /// La API /api sigue usando solo JWT Bearer (sin cookie), así que no es vulnerable a CSRF.
@@ -25,7 +25,9 @@ public static class FrontSeguridadExtensions
             {
                 options.Cookie.Name = "urg_sesion";
                 options.Cookie.HttpOnly = true;
-                options.Cookie.SameSite = SameSiteMode.Strict;
+                // Lax (no Strict): al volver del SSO de Seguridad, Strict perdería la sesión en la redirección.
+                // El CSRF sigue cubierto por los tokens antiforgery de cada formulario.
+                options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 options.LoginPath = "/Login";
                 options.AccessDeniedPath = "/Login";

@@ -18,6 +18,22 @@
 
         <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
+        @if (Model.SsoHabilitado)
+        {
+            <div class="card mb-4 border-primary">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Con tu cuenta del hospital</h2>
+                    <p class="text-muted small">Entras por el inicio de sesión único de Seguridad Informática. Urgencias nunca ve tu contraseña.</p>
+                    <form method="post" asp-page-handler="Sso">
+                        <input type="hidden" asp-for="ReturnUrl" />
+                        <button type="submit" class="btn btn-primary">Entrar con Seguridad Informática</button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (Model.PermitirToken)
+        {
         <div class="card mb-4">
             <div class="card-body">
                 <h2 class="h5 card-title">Con el token de Seguridad Informática</h2>
@@ -31,6 +47,7 @@
                 </form>
             </div>
         </div>
+        }
 
         @if (Model.PermitirAccesoDesarrollo)
         {
