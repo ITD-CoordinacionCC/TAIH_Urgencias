@@ -76,6 +76,7 @@ public static class InfrastructureExtensions
             services.AddSingleton<IPisoHospitalarioCliente, PisoHospitalarioClienteSimulado>();
             services.AddSingleton<IImagenologiaCliente, ImagenologiaClienteSimulado>();
             services.AddSingleton<IExpedienteReportesCliente, ExpedienteReportesClienteSimulado>();
+            services.AddSingleton<IAlmacenAlertasCliente, AlmacenAlertasClienteSimulado>();
         }
         else
         {
@@ -85,9 +86,10 @@ public static class InfrastructureExtensions
             services.AddScoped<IPisoHospitalarioCliente, PisoHospitalarioClienteHttp>();
             services.AddScoped<IImagenologiaCliente, ImagenologiaClienteHttp>();
             services.AddScoped<IExpedienteReportesCliente, ExpedienteReportesClienteHttp>();
+            services.AddScoped<IAlmacenAlertasCliente, AlmacenAlertasClienteHttp>();
         }
 
-        // Interruptor por módulo (Persona C): aunque UsarSimulados=true, un módulo que ya tiene URL
+        // Interruptor por módulo (Persona C; Quirófano, Piso, Expediente y alertas de Almacén): aunque UsarSimulados=true, un módulo que ya tiene URL
         // se puede conectar de verdad con ModulosExternos__Modulos__<Modulo>__UsarHttp=true.
         // Así se integra un equipo a la vez sin romper los que aún no publican su API.
         if (usarSimulados)
@@ -105,6 +107,11 @@ public static class InfrastructureExtensions
             if (UsarHttp(configuration, nameof(DepartamentoExterno.ExpedienteClinico)))
             {
                 services.AddScoped<IExpedienteReportesCliente, ExpedienteReportesClienteHttp>();
+            }
+
+            if (UsarHttp(configuration, nameof(DepartamentoExterno.Almacen)))
+            {
+                services.AddScoped<IAlmacenAlertasCliente, AlmacenAlertasClienteHttp>();
             }
         }
 

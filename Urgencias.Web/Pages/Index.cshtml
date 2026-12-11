@@ -28,6 +28,50 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 }
 
+@if (Model.AvisoAlerta is { } aviso)
+{
+    <div class="alert alert-success" role="status">@aviso</div>
+}
+
+@if (esClinico)
+{
+    if (Model.Alertas is null)
+    {
+        <div class="alert alert-secondary small">No se pudieron consultar las alertas de insumos de Almacén.</div>
+    }
+    else if (Model.Alertas.Any())
+    {
+        <div class="card border-warning mb-3">
+            <div class="card-header bg-warning-subtle fw-semibold">Alertas de insumos (Almacén)</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var alerta in Model.Alertas)
+                {
+                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong>@alerta.Insumo</strong>
+                            @if (!string.IsNullOrWhiteSpace(alerta.Disponibilidad))
+                            {
+                                <span class="badge text-bg-warning ms-1">@alerta.Disponibilidad</span>
+                            }
+                            @if (alerta.FechaDeteccion is { } detectada)
+                            {
+                                <span class="small text-muted ms-2">@detectada.ToString("dd/MM HH:mm")</span>
+                            }
+                        </div>
+                        @if (SesionFront.EsEnfermeria(User))
+                        {
+                            <form method="post" asp-page-handler="ConfirmarAlerta" class="m-0">
+                                <input type="hidden" name="alertaId" value="@alerta.AlertaId" />
+                                <button type="submit" class="btn btn-sm btn-outline-dark">Confirmar</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+}
+
 @if (!Model.Pacientes.Any())
 {
     <div class="alert alert-info">No hay pacientes en espera con ese filtro.</div>

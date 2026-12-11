@@ -10,6 +10,9 @@ public static class SesionFront
     public static bool EsMedico(ClaimsPrincipal user) =>
         PoliticasSeguridad.TieneAlgunRolPermitido(user, RolesUrgencias.Medico);
 
+    public static bool EsEnfermeria(ClaimsPrincipal user) =>
+        PoliticasSeguridad.TieneAlgunRolPermitido(user, RolesUrgencias.Enfermeria);
+
     public static bool EsRecepcion(ClaimsPrincipal user) =>
         PoliticasSeguridad.TieneAlgunRolPermitido(user, RolesUrgencias.Recepcionista);
 

@@ -88,6 +88,7 @@ public static class FrontSeguridadExtensions
         });
 
         services.AddScoped<ValidadorTokenFront>();
+        services.AddScoped<Urgencias.Application.Comun.Seguridad.ITokenUsuarioActual, TokenUsuarioActualHttp>();
 
         return services;
     }

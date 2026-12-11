@@ -358,6 +358,30 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     }
 
     [Fact]
+    public async Task Tablero_Enfermeria_VeAlertasDeAlmacenConBotonConfirmar()
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, RolesUrgencias.Enfermeria);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
+
+        Assert.Contains("Alertas de insumos", html);
+        Assert.Contains("Catéter intravenoso 18G", html);
+        Assert.Contains("Confirmar", html);
+    }
+
+    [Fact]
+    public async Task Tablero_Recepcion_NoVeAlertasDeAlmacen()
+    {
+        var client = CrearCliente();
+        await EntrarComoAsync(client, RolesUrgencias.Recepcionista);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
+
+        Assert.DoesNotContain("Alertas de insumos", html);
+    }
+
+    [Fact]
     public async Task Login_ReturnUrlExterna_NoRedirigeFueraDelSitio()
     {
         var client = CrearCliente();

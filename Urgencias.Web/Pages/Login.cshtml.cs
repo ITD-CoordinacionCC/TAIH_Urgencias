@@ -100,7 +100,7 @@ public sealed class LoginModel : PageModel
             return Page();
         }
 
-        await IniciarSesionAsync(resultado.Principal!, resultado.Expira);
+        await IniciarSesionAsync(resultado.Principal!, resultado.Expira, Token!.Trim());
         return RedirigirSeguro();
     }
 
@@ -149,16 +149,24 @@ public sealed class LoginModel : PageModel
         return RedirectToPage("/Login");
     }
 
-    private Task IniciarSesionAsync(ClaimsPrincipal principal, DateTimeOffset? expira) =>
-        HttpContext.SignInAsync(
-            FrontSeguridadExtensions.EsquemaFront,
-            principal,
-            new AuthenticationProperties
-            {
-                IsPersistent = false,
-                ExpiresUtc = expira ?? DateTimeOffset.UtcNow.AddHours(1),
-                AllowRefresh = false
-            });
+    private Task IniciarSesionAsync(ClaimsPrincipal principal, DateTimeOffset? expira, string? accessToken = null)
+    {
+        var propiedades = new AuthenticationProperties
+        {
+            IsPersistent = false,
+            ExpiresUtc = expira ?? DateTimeOffset.UtcNow.AddHours(1),
+            AllowRefresh = false
+        };
+
+        // El JWT de la persona se guarda dentro de la cookie cifrada (del lado del servidor), igual que con el SSO,
+        // para las acciones que otro módulo registra a su nombre (acuse de alertas de Almacén).
+        if (!string.IsNullOrWhiteSpace(accessToken))
+        {
+            propiedades.StoreTokens([new AuthenticationToken { Name = "access_token", Value = accessToken }]);
+        }
+
+        return HttpContext.SignInAsync(FrontSeguridadExtensions.EsquemaFront, principal, propiedades);
+    }
 
     // Evita redirecciones abiertas: solo se regresa a direcciones locales.
     private IActionResult RedirigirSeguro() =>
