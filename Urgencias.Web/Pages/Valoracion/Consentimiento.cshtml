@@ -1,0 +1,120 @@
+@page
+@using Urgencias.Domain.Enums
+@model ConsentimientoModel
+@{
+    ViewData["Title"] = "Consentimiento informado";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+    <h1 class="h3 mb-0">Carta de consentimiento informado</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+<p class="text-muted mb-3">NOM-004. El médico, la institución (ISSSTE), el título y la fecha los agrega el sistema. Registra la carta ya firmada en papel.</p>
+
+@if (Model.Registrado is { } r)
+{
+    <div class="alert @(r.Aceptado ? "alert-success" : "alert-danger")" role="status">
+        Consentimiento registrado para <strong class="font-monospace">@r.ClaveProcedimiento</strong> · otorga @r.Otorgante ·
+        <strong>@(r.Aceptado ? "ACEPTADO" : "NO ACEPTADO")</strong>
+        @if (!string.IsNullOrWhiteSpace(r.Aviso))
+        {
+            <div class="fw-semibold mt-1">@r.Aviso</div>
+        }
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<form method="post" class="row g-3">
+    <input type="hidden" asp-for="Folio" />
+
+    <div class="col-md-6">
+        <label asp-for="Datos.ClaveProcedimiento" class="form-label">Procedimiento</label>
+        @if (Model.Procedimientos.Any())
+        {
+            <select asp-for="Datos.ClaveProcedimiento" class="form-select" required>
+                <option value="">Elige un procedimiento…</option>
+                @foreach (var p in Model.Procedimientos)
+                {
+                    <option value="@p.ClaveProcedimiento">@p.ClaveProcedimiento · @p.Nombre</option>
+                }
+            </select>
+        }
+        else
+        {
+            <input asp-for="Datos.ClaveProcedimiento" class="form-control font-monospace" maxlength="30" placeholder="PRC-001" required />
+        }
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Datos.ActoAutorizado" class="form-label">Acto autorizado</label>
+        <input asp-for="Datos.ActoAutorizado" class="form-control" maxlength="300" required />
+    </div>
+    <div class="col-12">
+        <label asp-for="Datos.RiesgosYBeneficios" class="form-label">Riesgos y beneficios explicados</label>
+        <textarea asp-for="Datos.RiesgosYBeneficios" class="form-control" rows="3" maxlength="2000" required></textarea>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="Datos.AutorizaContingencias" class="form-check-input" />
+            <label asp-for="Datos.AutorizaContingencias" class="form-check-label">Autoriza atender contingencias y urgencias derivadas del acto</label>
+        </div>
+    </div>
+
+    <fieldset class="col-12 border rounded p-3">
+        <legend class="fs-6 float-none w-auto px-2 mb-0">Quién otorga</legend>
+        <div class="row g-2">
+            <div class="col-md-4">
+                <label asp-for="Datos.Otorgante" class="form-label small">Otorgante</label>
+                <select asp-for="Datos.Otorgante" class="form-select">
+                    <option value="@OtorganteConsentimiento.Paciente">Paciente</option>
+                    <option value="@OtorganteConsentimiento.Familiar">Familiar</option>
+                    <option value="@OtorganteConsentimiento.Tutor">Tutor</option>
+                    <option value="@OtorganteConsentimiento.RepresentanteLegal">Representante legal</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label asp-for="Datos.NombreOtorgante" class="form-label small">Nombre de quien firma</label>
+                <input asp-for="Datos.NombreOtorgante" class="form-control" maxlength="150" required />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Datos.Parentesco" class="form-label small">Parentesco (si es familiar)</label>
+                <input asp-for="Datos.Parentesco" class="form-control" maxlength="50" />
+            </div>
+            <div class="col-12">
+                <label asp-for="Datos.MotivoNoFirmaPaciente" class="form-label small">Motivo por el que no firma el paciente (si no es el paciente)</label>
+                <input asp-for="Datos.MotivoNoFirmaPaciente" class="form-control" maxlength="300" />
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="col-md-6">
+        <label asp-for="Datos.Testigo1" class="form-label">Testigo 1</label>
+        <input asp-for="Datos.Testigo1" class="form-control" maxlength="150" required />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Datos.Testigo2" class="form-label">Testigo 2 (persona distinta)</label>
+        <input asp-for="Datos.Testigo2" class="form-control" maxlength="150" required />
+    </div>
+
+    <div class="col-12 d-flex flex-wrap gap-4">
+        <div class="form-check">
+            <input asp-for="Datos.Aceptado" class="form-check-input" />
+            <label asp-for="Datos.Aceptado" class="form-check-label">Aceptó el procedimiento</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="Datos.FirmadoEnPapel" class="form-check-input" required />
+            <label asp-for="Datos.FirmadoEnPapel" class="form-check-label">La carta ya está firmada en papel</label>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">Registrar consentimiento</button>
+    </div>
+</form>

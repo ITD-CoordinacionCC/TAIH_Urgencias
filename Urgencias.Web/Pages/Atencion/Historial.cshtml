@@ -51,6 +51,7 @@
                     <span class="badge text-bg-light border">@consultorio @(h.MedicoAsignado is null ? null : $"· {h.MedicoAsignado}")</span>
                 }
             </div>
+            <div class="mt-2"><a asp-page="/Atencion/Solicitudes" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-dark">Solicitudes a otros módulos</a></div>
             @if (h.Estado == Urgencias.Domain.Enums.EstadoIngresoUrgencias.Egresado)
             {
                 <div class="mt-2"><a asp-page="/Egreso/Reporte" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-dark">Ver reporte de atención</a></div>
@@ -60,6 +61,7 @@
                 <div class="mt-2 d-flex flex-wrap gap-2">
                     <a asp-page="/Valoracion/Notas" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-primary">Notas médicas</a>
                     <a asp-page="/Valoracion/Medicamentos" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-primary">Medicamentos</a>
+                    <a asp-page="/Valoracion/Consentimiento" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-secondary">Consentimiento</a>
                     <a asp-page="/Valoracion/Sangre" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-danger">Sangre</a>
                     <a asp-page="/Valoracion/Imagenologia" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-primary">Imagenología</a>
                     <a asp-page="/Egreso/Egresar" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-danger">Egresar</a>
