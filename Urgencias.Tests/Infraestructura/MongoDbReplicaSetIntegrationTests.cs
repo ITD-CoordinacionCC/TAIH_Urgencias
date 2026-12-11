@@ -251,9 +251,10 @@ public sealed class MongoDbReplicaSetIntegrationTests
 
         using var doc1 = JsonDocument.Parse(await rRef1.Content.ReadAsStringAsync());
         using var doc2 = JsonDocument.Parse(await rRef2.Content.ReadAsStringAsync());
-        var folioGenerado = doc1.RootElement.GetProperty("folioSolicitud").GetString();
+        // CU30 responde en data.attributes (acuerdo con Consulta Externa, ver ReferenciasExternasIntegrationTests).
+        var folioGenerado = doc1.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("folioSolicitud").GetString();
         Assert.StartsWith("URG-REF-", folioGenerado);
-        Assert.Equal(folioGenerado, doc2.RootElement.GetProperty("folioSolicitud").GetString());
+        Assert.Equal(folioGenerado, doc2.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("folioSolicitud").GetString());
 
         var rGetRef = await consultaExterna.GetAsync($"/api/externa/v1/referencias/{folioGenerado}");
         Assert.Equal(HttpStatusCode.OK, rGetRef.StatusCode);
