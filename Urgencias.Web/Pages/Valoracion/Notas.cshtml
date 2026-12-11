@@ -1,0 +1,111 @@
+@page
+@model NotasModel
+@{
+    ViewData["Title"] = "Notas médicas";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Notas médicas</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Folio))
+{
+    <p class="text-muted">Folio <span class="font-monospace">@Model.Folio</span> ·
+        <a asp-page="/Atencion/Historial" asp-route-folio="@Model.Folio">Ver historial</a></p>
+}
+
+@if (Model.NotaInicialRegistrada is { } ni)
+{
+    <div class="alert alert-success" role="status">
+        Nota inicial registrada con @ni.DiagnosticosCie10.Count diagnóstico(s)@(ni.IncluyeSignosVitales ? " y los últimos signos vitales" : null).
+    </div>
+}
+
+@if (Model.EvolucionRegistrada is { } ev)
+{
+    <div class="alert alert-success" role="status">
+        Nota de evolución #@ev.TotalNotasEvolucion registrada@(ev.IncluyeSignosVitales ? " con los últimos signos vitales" : null).
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<p class="small text-muted">La fecha, los últimos signos vitales y los diagnósticos se agregan solos. Las notas no se modifican: una corrección va en una nota de evolución nueva (NOM-004).</p>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Nota inicial <span class="small text-muted">(una por folio)</span></h2>
+                <form method="post" asp-page-handler="Inicial" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-12">
+                        <label asp-for="Inicial.ResumenInterrogatorio" class="form-label small">Resumen del interrogatorio</label>
+                        <textarea asp-for="Inicial.ResumenInterrogatorio" class="form-control" rows="2" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Inicial.ExploracionFisica" class="form-label small">Exploración física</label>
+                        <textarea asp-for="Inicial.ExploracionFisica" class="form-control" rows="2" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Inicial.EstadoMental" class="form-label small">Estado mental</label>
+                        <input asp-for="Inicial.EstadoMental" class="form-control" maxlength="500" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Inicial.ResultadosEstudios" class="form-label small">Resultados de estudios</label>
+                        <input asp-for="Inicial.ResultadosEstudios" class="form-control" maxlength="1000" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Inicial.PlanTratamiento" class="form-label small">Plan de tratamiento</label>
+                        <textarea asp-for="Inicial.PlanTratamiento" class="form-control" rows="2" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Inicial.Pronostico" class="form-label small">Pronóstico</label>
+                        <input asp-for="Inicial.Pronostico" class="form-control" maxlength="500" required />
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Registrar nota inicial</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Nota de evolución</h2>
+                <form method="post" asp-page-handler="Evolucion" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-12">
+                        <label asp-for="Evolucion.Evolucion" class="form-label small">Evolución y actualización del cuadro clínico</label>
+                        <textarea asp-for="Evolucion.Evolucion" class="form-control" rows="3" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Evolucion.ResultadosEstudios" class="form-label small">Resultados relevantes de estudios</label>
+                        <input asp-for="Evolucion.ResultadosEstudios" class="form-control" maxlength="1000" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Evolucion.PlanTratamiento" class="form-label small">Tratamiento e indicaciones</label>
+                        <textarea asp-for="Evolucion.PlanTratamiento" class="form-control" rows="2" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Evolucion.Pronostico" class="form-label small">Pronóstico</label>
+                        <input asp-for="Evolucion.Pronostico" class="form-control" maxlength="500" required />
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Registrar nota de evolución</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

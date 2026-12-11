@@ -42,6 +42,15 @@ public interface IRegistroClinicoRepositorio
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// CU27: agrega una nota de evolución si el ingreso sigue "En atención".
+    /// Devuelve false si el ingreso cambió de estado (por ejemplo, ya fue egresado).
+    /// </summary>
+    Task<bool> AgregarNotaEvolucionAsync(
+        Guid ingresoId,
+        NotaEvolucion nota,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// CU14: agrega una maniobra de estabilización si el ingreso no está egresado.
     /// </summary>
     Task<bool> AgregarManiobraAsync(

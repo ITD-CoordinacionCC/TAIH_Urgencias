@@ -83,8 +83,10 @@ else
                                     <a asp-page="/Triage/Clasificar" asp-route-folio="@p.Folio" class="btn btn-sm @(p.Estado == EstadoIngresoUrgencias.EnEsperaDeTriage ? "btn-warning" : "btn-outline-warning")">
                                         @(p.Prioridad is null ? "Triage" : "Reclasificar")
                                     </a>
+                                    <a asp-page="/Atencion/Historial" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-dark">Historial</a>
                                     @if (esMedico)
                                     {
+                                        <a asp-page="/Valoracion/Notas" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-success">Notas</a>
                                         <a asp-page="/Valoracion/Atender" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-success">Valorar</a>
                                         <a asp-page="/Quirofano/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
                                         <a asp-page="/Piso/Solicitar" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-secondary">Enviar a piso</a>

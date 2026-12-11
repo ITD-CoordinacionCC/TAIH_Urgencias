@@ -69,6 +69,9 @@ public sealed class IngresoUrgencias
     /// <summary>Nota inicial de urgencias (CU12). Solo hay una por ingreso y no se modifica.</summary>
     public NotaInicialUrgencias? NotaInicial { get; set; }
 
+    /// <summary>Notas de evolución (CU27), en orden de registro. Ninguna se modifica.</summary>
+    public List<NotaEvolucion> NotasEvolucion { get; init; } = [];
+
     /// <summary>Maniobras de estabilización (CU14).</summary>
     public List<RegistroManiobraEstabilizacion> Maniobras { get; init; } = [];
 

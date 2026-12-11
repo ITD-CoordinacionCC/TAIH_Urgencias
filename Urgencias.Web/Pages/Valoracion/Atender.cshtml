@@ -58,6 +58,7 @@
             <div class="alert alert-success" role="status">
                 Registrado: <strong class="font-monospace">@d.CodigoCie10</strong> @d.DescripcionCie10 (@d.Tipo, @d.Certeza).
                 <div class="mt-2 d-flex flex-wrap gap-2">
+                    <a asp-page="/Valoracion/Notas" asp-route-folio="@d.Folio" class="btn btn-sm btn-outline-success">Notas médicas</a>
                     <a asp-page="/Piso/Solicitar" asp-route-folio="@d.Folio" class="btn btn-sm btn-outline-secondary">Enviar a piso</a>
                     <a asp-page="/Quirofano/Solicitar" asp-route-folio="@d.Folio" class="btn btn-sm btn-outline-primary">Pedir cirugía</a>
                 </div>

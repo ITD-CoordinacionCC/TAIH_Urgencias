@@ -108,6 +108,24 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         return resultado.MatchedCount > 0;
     }
 
+    public async Task<bool> AgregarNotaEvolucionAsync(
+        Guid ingresoId,
+        NotaEvolucion nota,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(nota);
+
+        // Solo mientras el paciente sigue "En atención": un folio egresado ya no recibe notas.
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Estado, EstadoIngresoUrgencias.EnAtencion));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update.Push(i => i.NotasEvolucion, nota);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
     public async Task<bool> AgregarProcedimientoAsync(
         Guid ingresoId,
         RegistroProcedimiento procedimiento,

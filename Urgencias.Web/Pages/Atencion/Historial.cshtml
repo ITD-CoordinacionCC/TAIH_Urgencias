@@ -1,0 +1,123 @@
+@page
+@using Urgencias.Application.CasosUso.Atencion.ConsultarHistorialAtencion
+@using Urgencias.Web.Front
+@model HistorialModel
+@{
+    ViewData["Title"] = "Historial de atención";
+    var mexico = ZonaMexico();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Historial de atención</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-primary">Consultar</button>
+    </form>
+</div>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (Model.Historial is { } h)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 card-title mb-1">
+                @h.NombrePaciente
+                @if (h.EsNoIdentificado)
+                {
+                    <span class="badge text-bg-secondary ms-1">No identificado</span>
+                }
+            </h2>
+            <div class="small text-muted mb-2">
+                <span class="font-monospace">@h.Folio</span>
+                @if (h.EdadPacienteAnios is { } edad)
+                {
+                    <span> · @edad años</span>
+                }
+                · Llegada @Hora(h.HoraLlegadaUtc, mexico)
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge text-bg-light border">@h.Estado</span>
+                @if (h.PrioridadActual is { } prioridad)
+                {
+                    <span class="badge text-bg-light border">Prioridad @prioridad</span>
+                }
+                @if (h.ConsultorioAsignado is { } consultorio)
+                {
+                    <span class="badge text-bg-light border">@consultorio @(h.MedicoAsignado is null ? null : $"· {h.MedicoAsignado}")</span>
+                }
+            </div>
+            @if (SesionFront.EsMedico(User))
+            {
+                <div class="mt-2 d-flex flex-wrap gap-2">
+                    <a asp-page="/Valoracion/Notas" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-primary">Notas médicas</a>
+                </div>
+            }
+        </div>
+    </div>
+
+    <ol class="list-group list-group-numbered">
+        @foreach (var e in h.Eventos)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+                <div class="ms-2 me-auto">
+                    <div class="fw-semibold"><span class="badge @Color(e.Tipo) me-2">@Etiqueta(e.Tipo)</span>@e.Titulo</div>
+                    @if (!string.IsNullOrWhiteSpace(e.Detalle))
+                    {
+                        <div class="small">@e.Detalle</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(e.Autor))
+                    {
+                        <div class="small text-muted">@e.Autor</div>
+                    }
+                </div>
+                <span class="small text-muted text-nowrap">@Hora(e.FechaUtc, mexico)</span>
+            </li>
+        }
+    </ol>
+}
+
+@functions {
+    static TimeZoneInfo ZonaMexico()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.Local;
+        }
+    }
+
+    static string Hora(DateTimeOffset utc, TimeZoneInfo zona) =>
+        TimeZoneInfo.ConvertTime(utc, zona).ToString("dd/MM HH:mm");
+
+    static string Etiqueta(string tipo) => tipo switch
+    {
+        ConsultarHistorialAtencionHandler.EventoLlegada => "Llegada",
+        ConsultarHistorialAtencionHandler.EventoSignos => "Signos",
+        ConsultarHistorialAtencionHandler.EventoTriage => "Triage",
+        ConsultarHistorialAtencionHandler.EventoValoracion => "Valoración",
+        ConsultarHistorialAtencionHandler.EventoDiagnostico => "Diagnóstico",
+        ConsultarHistorialAtencionHandler.EventoNotaInicial => "Nota inicial",
+        ConsultarHistorialAtencionHandler.EventoNotaEvolucion => "Evolución",
+        ConsultarHistorialAtencionHandler.EventoManiobra => "Maniobra",
+        ConsultarHistorialAtencionHandler.EventoProcedimiento => "Procedimiento",
+        ConsultarHistorialAtencionHandler.EventoSangre => "Sangre",
+        _ => tipo
+    };
+
+    static string Color(string tipo) => tipo switch
+    {
+        ConsultarHistorialAtencionHandler.EventoTriage => "text-bg-warning",
+        ConsultarHistorialAtencionHandler.EventoDiagnostico => "text-bg-primary",
+        ConsultarHistorialAtencionHandler.EventoManiobra or ConsultarHistorialAtencionHandler.EventoSangre => "text-bg-danger",
+        ConsultarHistorialAtencionHandler.EventoNotaInicial or ConsultarHistorialAtencionHandler.EventoNotaEvolucion => "text-bg-success",
+        _ => "text-bg-secondary"
+    };
+}
