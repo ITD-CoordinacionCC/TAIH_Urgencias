@@ -336,6 +336,22 @@ public sealed partial class FrontWebIntegrationTests : IClassFixture<FrontWebInt
     }
 
     [Fact]
+    public async Task Login_SinSsoConfigurado_NoMuestraBotonYElHandlerNoExiste()
+    {
+        var client = CrearCliente();
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Login"));
+        Assert.DoesNotContain("Entrar con Seguridad Informática", html);
+
+        var csrf = await ObtenerAntiforgeryAsync(client);
+        var respuesta = await client.PostAsync("/Login?handler=Sso", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = csrf
+        }));
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_ReturnUrlExterna_NoRedirigeFueraDelSitio()
     {
         var client = CrearCliente();
