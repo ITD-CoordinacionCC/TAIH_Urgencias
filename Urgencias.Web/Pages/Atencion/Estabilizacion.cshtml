@@ -1,0 +1,152 @@
+@page
+@using Urgencias.Domain.Enums
+@using Urgencias.Web.Front
+@model EstabilizacionModel
+@{
+    ViewData["Title"] = "Estabilización y procedimientos";
+    var maniobras = new[]
+    {
+        (TipoManiobraEstabilizacion.ReanimacionCardiopulmonar, "Reanimación cardiopulmonar (RCP)"),
+        (TipoManiobraEstabilizacion.ManejoAvanzadoViaAerea, "Manejo avanzado de vía aérea"),
+        (TipoManiobraEstabilizacion.ControlHemorragia, "Control de hemorragia"),
+        (TipoManiobraEstabilizacion.Oxigenoterapia, "Oxigenoterapia"),
+        (TipoManiobraEstabilizacion.ReposicionLiquidos, "Reposición de líquidos"),
+        (TipoManiobraEstabilizacion.Desfibrilacion, "Desfibrilación"),
+        (TipoManiobraEstabilizacion.InmovilizacionCervical, "Inmovilización cervical")
+    };
+    var procedimientos = new[]
+    {
+        (TipoProcedimiento.Curacion, "Curación"),
+        (TipoProcedimiento.Sutura, "Sutura"),
+        (TipoProcedimiento.CanalizacionVenosa, "Canalización venosa"),
+        (TipoProcedimiento.SondaVesical, "Sonda vesical"),
+        (TipoProcedimiento.SondaNasogastrica, "Sonda nasogástrica"),
+        (TipoProcedimiento.Ferulizacion, "Ferulización"),
+        (TipoProcedimiento.Otro, "Otro (describir)")
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Estabilización y procedimientos</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Folio))
+{
+    <p class="text-muted">Folio <span class="font-monospace">@Model.Folio</span> ·
+        <a asp-page="/Atencion/Historial" asp-route-folio="@Model.Folio">Ver historial</a></p>
+}
+
+@if (Model.ManiobraRegistrada is { } m)
+{
+    <div class="alert alert-success" role="status">
+        Maniobra registrada: <strong>@m.Tipo</strong> · resultado @m.Resultado
+        @if (m.CodigoActivado != CodigoActivado.Ninguno)
+        {
+            <span class="badge text-bg-danger ms-1">@m.CodigoActivado</span>
+        }
+    </div>
+}
+
+@if (Model.ProcedimientoRegistrado is { } p)
+{
+    <div class="alert alert-success" role="status">Procedimiento registrado: <strong>@(p.Descripcion ?? p.Tipo.ToString())</strong>.</div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100 border-danger">
+            <div class="card-body">
+                <h2 class="h5 card-title">Maniobra de estabilización</h2>
+                <form method="post" asp-page-handler="Maniobra" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-12">
+                        <label asp-for="Maniobra.Tipo" class="form-label small">Maniobra</label>
+                        <select asp-for="Maniobra.Tipo" class="form-select">
+                            @foreach (var (valor, texto) in maniobras)
+                            {
+                                <option value="@valor">@texto</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Maniobra.Inicio" class="form-label small">Inicio</label>
+                        <input asp-for="Maniobra.Inicio" type="datetime-local" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Maniobra.Fin" class="form-label small">Fin (opcional)</label>
+                        <input asp-for="Maniobra.Fin" type="datetime-local" class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Maniobra.Resultado" class="form-label small">Resultado</label>
+                        <select asp-for="Maniobra.Resultado" class="form-select">
+                            <option value="@ResultadoManiobra.Estabilizado">Estabilizado</option>
+                            <option value="@ResultadoManiobra.RespuestaParcial">Respuesta parcial</option>
+                            <option value="@ResultadoManiobra.SinRespuesta">Sin respuesta</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Maniobra.CodigoActivado" class="form-label small">Código activado</label>
+                        <select asp-for="Maniobra.CodigoActivado" class="form-select">
+                            <option value="@CodigoActivado.Ninguno">Ninguno</option>
+                            <option value="@CodigoActivado.CodigoInfarto">Código infarto</option>
+                            <option value="@CodigoActivado.CodigoMater">Código mater</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Maniobra.Observaciones" class="form-label small">Observaciones</label>
+                        <input asp-for="Maniobra.Observaciones" class="form-control" maxlength="500" />
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-danger">Registrar maniobra</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Procedimiento</h2>
+                <form method="post" asp-page-handler="Procedimiento" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-12">
+                        <label asp-for="Procedimiento.Tipo" class="form-label small">Procedimiento</label>
+                        <select asp-for="Procedimiento.Tipo" class="form-select">
+                            @foreach (var (valor, texto) in procedimientos)
+                            {
+                                <option value="@valor">@texto</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Procedimiento.Descripcion" class="form-label small">Descripción (obligatoria si es "Otro")</label>
+                        <input asp-for="Procedimiento.Descripcion" class="form-control" maxlength="200" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Procedimiento.RegionAnatomica" class="form-label small">Región anatómica</label>
+                        <input asp-for="Procedimiento.RegionAnatomica" class="form-control" maxlength="100" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Procedimiento.Observaciones" class="form-label small">Observaciones</label>
+                        <input asp-for="Procedimiento.Observaciones" class="form-control" maxlength="500" />
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Registrar procedimiento</button>
+                    </div>
+                </form>
+                <p class="small text-muted mt-2 mb-0">Los procedimientos requieren que la valoración médica esté iniciada.</p>
+            </div>
+        </div>
+    </div>
+</div>

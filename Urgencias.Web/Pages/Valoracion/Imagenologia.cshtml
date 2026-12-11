@@ -1,0 +1,119 @@
+@page
+@using Urgencias.Domain.Enums
+@model ImagenologiaModel
+@{
+    ViewData["Title"] = "Imagenología";
+    var estudios = new[]
+    {
+        (TipoEstudioImagen.Radiografia, "Radiografía"),
+        (TipoEstudioImagen.RadiografiaPortatil, "Radiografía portátil"),
+        (TipoEstudioImagen.Fluoroscopia, "Fluoroscopía"),
+        (TipoEstudioImagen.Ultrasonido, "Ultrasonido"),
+        (TipoEstudioImagen.Tomografia, "Tomografía"),
+        (TipoEstudioImagen.Resonancia, "Resonancia magnética")
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Imagenología</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+
+@if (Model.Solicitud is { } s)
+{
+    <div class="alert @(s.Pendiente ? "alert-warning" : "alert-success")" role="status">
+        @if (s.Pendiente)
+        {
+            <strong>Imagenología no respondió.</strong> <span>La solicitud quedó guardada y se reenviará sin duplicarse.</span>
+        }
+        else
+        {
+            <span>Estudio solicitado: <strong class="font-monospace">@s.FolioSolicitudImagenologia</strong> · @s.Estudio (@s.Prioridad) · @s.Estado</span>
+        }
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Solicitar estudio</h2>
+                <form method="post" asp-page-handler="Solicitar" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-md-7">
+                        <label asp-for="Estudio" class="form-label small">Estudio</label>
+                        <select asp-for="Estudio" class="form-select">
+                            @foreach (var (valor, texto) in estudios)
+                            {
+                                <option value="@valor">@texto</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="Prioridad" class="form-label small">Prioridad</label>
+                        <select asp-for="Prioridad" class="form-select">
+                            <option value="@PrioridadEstudioImagen.Urgente">Urgente</option>
+                            <option value="@PrioridadEstudioImagen.Normal">Normal</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Indicaciones" class="form-label small">Indicaciones clínicas</label>
+                        <textarea asp-for="Indicaciones" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Solicitar a Imagenología</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Estado e informe</h2>
+                <form method="get" class="d-flex gap-2 mb-3">
+                    <input type="hidden" name="folio" value="@Model.Folio" />
+                    <label for="folioEstudio" class="visually-hidden">Folio del estudio</label>
+                    <input id="folioEstudio" name="folioEstudio" value="@Model.FolioEstudio" class="form-control font-monospace" maxlength="30" placeholder="IMG-2026-000001" required />
+                    <button type="submit" class="btn btn-outline-primary">Consultar</button>
+                </form>
+
+                @if (Model.EstadoEstudio is { } e)
+                {
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">Estudio</dt>
+                        <dd class="col-sm-8">@e.Estudio</dd>
+                        <dt class="col-sm-4">Estado</dt>
+                        <dd class="col-sm-8"><span class="badge @(e.Estado == "INFORMADA" ? "text-bg-success" : "text-bg-secondary")">@e.Estado</span></dd>
+                        @if (!string.IsNullOrWhiteSpace(e.MotivoCancelacion))
+                        {
+                            <dt class="col-sm-4">Motivo</dt>
+                            <dd class="col-sm-8">@e.MotivoCancelacion</dd>
+                        }
+                        @if (e.Informe is { } inf)
+                        {
+                            <dt class="col-sm-4">Hallazgos</dt>
+                            <dd class="col-sm-8">@inf.Hallazgos</dd>
+                            <dt class="col-sm-4">Impresión</dt>
+                            <dd class="col-sm-8"><strong>@inf.Impresion</strong></dd>
+                        }
+                        else
+                        {
+                            <dd class="col-12 text-muted">Sin informe todavía: aparece cuando el estado sea INFORMADA.</dd>
+                        }
+                    </dl>
+                }
+            </div>
+        </div>
+    </div>
+</div>

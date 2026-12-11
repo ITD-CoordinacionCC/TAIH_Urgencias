@@ -84,6 +84,7 @@ else
                                         @(p.Prioridad is null ? "Triage" : "Reclasificar")
                                     </a>
                                     <a asp-page="/Atencion/Historial" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-dark">Historial</a>
+                                    <a asp-page="/Atencion/Estabilizacion" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-danger">Estabilización</a>
                                     @if (esMedico)
                                     {
                                         <a asp-page="/Valoracion/Notas" asp-route-folio="@p.Folio" class="btn btn-sm btn-outline-success">Notas</a>

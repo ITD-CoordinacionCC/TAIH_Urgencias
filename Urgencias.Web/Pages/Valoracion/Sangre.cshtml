@@ -1,0 +1,118 @@
+@page
+@using Urgencias.Domain.Enums
+@model SangreModel
+@{
+    ViewData["Title"] = "Sangre de estabilización";
+    var componentes = new[]
+    {
+        (ComponenteSanguineo.Eritrocitos, "Eritrocitos"),
+        (ComponenteSanguineo.PlasmaFrescoCongelado, "Plasma fresco congelado"),
+        (ComponenteSanguineo.Plaquetas, "Plaquetas"),
+        (ComponenteSanguineo.Crioprecipitado, "Crioprecipitado")
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Sangre de estabilización</h1>
+    <form method="get" class="d-flex gap-2">
+        <label for="folio" class="visually-hidden">Folio</label>
+        <input id="folio" name="folio" value="@Model.Folio" class="form-control font-monospace" maxlength="50" placeholder="URG-..." required />
+        <button type="submit" class="btn btn-outline-secondary">Cambiar folio</button>
+    </form>
+</div>
+<p class="text-muted">Solicitud a Banco de Sangre. Si después se pide cirugía o piso, esta sangre se les informa sola para que no se pida dos veces.</p>
+
+@if (Model.Disponibilidad is { } d)
+{
+    <div class="alert @(d.Disponible ? "alert-success" : "alert-warning")" role="status">
+        @d.Componente: <strong>@(d.Disponible ? "disponible" : "sin disponibilidad")</strong>
+        @if (d.GrupoSanguineo is not null)
+        {
+            <span>para @d.GrupoSanguineo @d.FactorRh</span>
+        }
+    </div>
+}
+
+@if (Model.Solicitud is { } s)
+{
+    <div class="alert @(s.PendienteEnvio ? "alert-warning" : "alert-success")" role="status">
+        @if (s.PendienteEnvio)
+        {
+            <strong>Banco no respondió.</strong> <span>La solicitud quedó guardada y se reenviará sin duplicarse.</span>
+        }
+        else
+        {
+            <span>Banco: <strong class="font-monospace">@s.FolioBancoSangre</strong> · @s.Componente · estado @s.Estado</span>
+        }
+        <div class="small">Solicitadas @s.Solicitadas · entregadas @s.Entregadas · pendientes @s.Pendientes</div>
+        @foreach (var aviso in s.Avisos)
+        {
+            <div class="small">@aviso</div>
+        }
+    </div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100 border-danger">
+            <div class="card-body">
+                <h2 class="h5 card-title">Nueva solicitud</h2>
+                <form method="post" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-12">
+                        <label asp-for="Componente" class="form-label small">Componente</label>
+                        <select asp-for="Componente" class="form-select">
+                            @foreach (var (valor, texto) in componentes)
+                            {
+                                <option value="@valor">@texto</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Cantidad" class="form-label small">Unidades</label>
+                        <input asp-for="Cantidad" type="number" min="1" max="20" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Prioridad" class="form-label small">Prioridad</label>
+                        <select asp-for="Prioridad" class="form-select">
+                            <option value="@PrioridadSangre.Urgente">Urgente</option>
+                            <option value="@PrioridadSangre.Normal">Normal</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" asp-page-handler="Disponibilidad" class="btn btn-outline-secondary">Ver disponibilidad</button>
+                        <button type="submit" asp-page-handler="Solicitar" class="btn btn-danger">Solicitar a Banco</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Solicitud existente</h2>
+                <form method="post" class="row g-2">
+                    <input type="hidden" asp-for="Folio" />
+                    <div class="col-md-7">
+                        <label asp-for="FolioBancoSangre" class="form-label small">Folio de Banco</label>
+                        <input asp-for="FolioBancoSangre" class="form-control font-monospace" maxlength="30" required />
+                    </div>
+                    <div class="col-md-5">
+                        <label for="cantidad-adicional" class="form-label small">Unidades adicionales</label>
+                        <input id="cantidad-adicional" name="Cantidad" type="number" min="1" max="20" value="1" class="form-control" />
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" asp-page-handler="Estado" class="btn btn-outline-primary">Consultar estado</button>
+                        <button type="submit" asp-page-handler="Adicionales" class="btn btn-outline-danger">Pedir adicionales</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

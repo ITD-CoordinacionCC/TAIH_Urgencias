@@ -8,7 +8,8 @@ namespace Urgencias.Domain.Constantes;
 public static class RolesUrgencias
 {
     public const string Recepcionista = "URG_RECEPCIONISTA";
-    public const string Enfermeria = "URG_ENFERMERIA";
+    /// <summary>Nombre oficial del contrato de Seguridad v1.3 (sección 7): URG_ENFERMERO.</summary>
+    public const string Enfermeria = "URG_ENFERMERO";
     public const string Medico = "URG_MEDICO";
 
     /// <summary>Rol de servicio usado para comunicación máquina a máquina entre módulos del hospital.</summary>
