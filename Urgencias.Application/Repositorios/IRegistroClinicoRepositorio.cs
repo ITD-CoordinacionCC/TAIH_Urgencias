@@ -51,6 +51,24 @@ public interface IRegistroClinicoRepositorio
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// CU26: egresa al paciente (estado Egresado + datos del egreso) en una sola operación,
+    /// solo si aún no estaba egresado. Devuelve false si otro usuario lo egresó primero.
+    /// </summary>
+    Task<bool> RegistrarEgresoAsync(
+        Guid ingresoId,
+        EgresoUrgencias egreso,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>CU29: guarda el resultado del envío del reporte de atención a Expediente.</summary>
+    Task<bool> ActualizarEnvioReporteAsync(
+        Guid ingresoId,
+        string estadoEnvio,
+        string? folioDocumento,
+        string? motivoRechazo,
+        DateTimeOffset fechaIntentoUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// CU14: agrega una maniobra de estabilización si el ingreso no está egresado.
     /// </summary>
     Task<bool> AgregarManiobraAsync(

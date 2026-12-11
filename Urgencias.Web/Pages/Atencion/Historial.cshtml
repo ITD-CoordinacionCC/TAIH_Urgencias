@@ -51,10 +51,15 @@
                     <span class="badge text-bg-light border">@consultorio @(h.MedicoAsignado is null ? null : $"· {h.MedicoAsignado}")</span>
                 }
             </div>
-            @if (SesionFront.EsMedico(User))
+            @if (h.Estado == Urgencias.Domain.Enums.EstadoIngresoUrgencias.Egresado)
+            {
+                <div class="mt-2"><a asp-page="/Egreso/Reporte" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-dark">Ver reporte de atención</a></div>
+            }
+            else if (SesionFront.EsMedico(User))
             {
                 <div class="mt-2 d-flex flex-wrap gap-2">
                     <a asp-page="/Valoracion/Notas" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-primary">Notas médicas</a>
+                    <a asp-page="/Egreso/Egresar" asp-route-folio="@h.Folio" class="btn btn-sm btn-outline-danger">Egresar</a>
                 </div>
             }
         </div>
@@ -109,6 +114,7 @@
         ConsultarHistorialAtencionHandler.EventoManiobra => "Maniobra",
         ConsultarHistorialAtencionHandler.EventoProcedimiento => "Procedimiento",
         ConsultarHistorialAtencionHandler.EventoSangre => "Sangre",
+        ConsultarHistorialAtencionHandler.EventoEgreso => "Egreso",
         _ => tipo
     };
 
@@ -117,6 +123,7 @@
         ConsultarHistorialAtencionHandler.EventoTriage => "text-bg-warning",
         ConsultarHistorialAtencionHandler.EventoDiagnostico => "text-bg-primary",
         ConsultarHistorialAtencionHandler.EventoManiobra or ConsultarHistorialAtencionHandler.EventoSangre => "text-bg-danger",
+        ConsultarHistorialAtencionHandler.EventoEgreso => "text-bg-dark",
         ConsultarHistorialAtencionHandler.EventoNotaInicial or ConsultarHistorialAtencionHandler.EventoNotaEvolucion => "text-bg-success",
         _ => "text-bg-secondary"
     };

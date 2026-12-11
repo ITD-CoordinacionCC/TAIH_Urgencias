@@ -19,6 +19,7 @@ public sealed class ConsultarHistorialAtencionHandler
     public const string EventoManiobra = "MANIOBRA";
     public const string EventoProcedimiento = "PROCEDIMIENTO";
     public const string EventoSangre = "SANGRE";
+    public const string EventoEgreso = "EGRESO";
 
     private readonly IIngresoUrgenciasRepositorio _ingresoRepositorio;
 
@@ -117,6 +118,17 @@ public sealed class ConsultarHistorialAtencionHandler
             $"Solicitadas {s.Solicitadas}, entregadas {s.Entregadas}, pendientes {s.Pendientes} · {s.EstadoBanco}" +
             (s.FolioBancoSangre is null ? null : $" · {s.FolioBancoSangre}"),
             s.SolicitadoPor)));
+
+        if (ingreso.Egreso is { } eg)
+        {
+            var detalle = eg.Defuncion is { } d
+                ? $"Defunción · causa {d.CausaDirectaCie10} {d.CausaDirectaDescripcion}"
+                : eg.IndicacionesEgreso ?? eg.FolioDestino ?? eg.UnidadDestino;
+            eventos.Add(new EventoHistorialDto(
+                eg.FechaEgresoUtc, EventoEgreso, $"Egreso: {eg.Tipo}",
+                $"{detalle} · Reporte a Expediente: {eg.EstadoEnvioReporte}".TrimStart(' ', '·'),
+                eg.MedicoNombre));
+        }
 
         return eventos.OrderBy(e => e.FechaUtc).ToList();
     }

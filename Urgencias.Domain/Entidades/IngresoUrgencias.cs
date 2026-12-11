@@ -72,6 +72,9 @@ public sealed class IngresoUrgencias
     /// <summary>Notas de evolución (CU27), en orden de registro. Ninguna se modifica.</summary>
     public List<NotaEvolucion> NotasEvolucion { get; init; } = [];
 
+    /// <summary>Egreso (CU26) y estado del envío del reporte a Expediente (CU29). Null mientras siga activo.</summary>
+    public EgresoUrgencias? Egreso { get; set; }
+
     /// <summary>Maniobras de estabilización (CU14).</summary>
     public List<RegistroManiobraEstabilizacion> Maniobras { get; init; } = [];
 

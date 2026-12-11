@@ -126,6 +126,48 @@ public sealed class RegistroClinicoRepositorio : IRegistroClinicoRepositorio
         return resultado.MatchedCount > 0;
     }
 
+    public async Task<bool> RegistrarEgresoAsync(
+        Guid ingresoId,
+        EgresoUrgencias egreso,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(egreso);
+
+        // Estado y datos del egreso en una sola operación: si dos médicos egresan a la vez, solo gana uno.
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Estado, EstadoIngresoUrgencias.Egresado));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.Estado, EstadoIngresoUrgencias.Egresado)
+            .Set(i => i.Egreso, egreso);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> ActualizarEnvioReporteAsync(
+        Guid ingresoId,
+        string estadoEnvio,
+        string? folioDocumento,
+        string? motivoRechazo,
+        DateTimeOffset fechaIntentoUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = Builders<IngresoUrgencias>.Filter.And(
+            Builders<IngresoUrgencias>.Filter.Eq(i => i.Id, ingresoId),
+            Builders<IngresoUrgencias>.Filter.Ne(i => i.Egreso, null));
+
+        var actualizacion = Builders<IngresoUrgencias>.Update
+            .Set(i => i.Egreso!.EstadoEnvioReporte, estadoEnvio)
+            .Set(i => i.Egreso!.FolioDocumentoExpediente, folioDocumento)
+            .Set(i => i.Egreso!.MotivoRechazoReporte, motivoRechazo)
+            .Set(i => i.Egreso!.FechaUltimoEnvioUtc, fechaIntentoUtc);
+
+        var resultado = await _coleccionEscritura.UpdateOneAsync(filtro, actualizacion, cancellationToken: cancellationToken);
+        return resultado.MatchedCount > 0;
+    }
+
     public async Task<bool> AgregarProcedimientoAsync(
         Guid ingresoId,
         RegistroProcedimiento procedimiento,
