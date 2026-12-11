@@ -1,6 +1,7 @@
 using System.Net;
 using Urgencias.Application.ModulosExternos.Contratos;
 using Urgencias.Domain.Comun;
+using Urgencias.Domain.Constantes;
 using Urgencias.Domain.Enums;
 using Urgencias.Infrastructure.ModulosExternos.Simulados;
 using Xunit;
@@ -50,7 +51,7 @@ public sealed class AlmacenClienteSimuladoTests
 
         var estado = await _almacen.ConfirmarRecepcionAsync(
             acuse.Folio,
-            new AcuseRecepcionInsumos(folioSalida, "enf-01", "URG_ENFERMERIA", null, [new PartidaAceptadaInsumo("INS-GASA-10", 5)], null));
+            new AcuseRecepcionInsumos(folioSalida, "enf-01", RolesUrgencias.Enfermeria, null, [new PartidaAceptadaInsumo("INS-GASA-10", 5)], null));
 
         Assert.Equal(CodigosAlmacen.EstadoRecibida, estado);
     }

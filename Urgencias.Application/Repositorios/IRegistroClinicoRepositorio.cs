@@ -118,4 +118,12 @@ public interface IRegistroClinicoRepositorio
         int entregadas,
         DateTimeOffset fechaConsultaUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// CU20: agrega un medicamento administrado si el ingreso no está egresado.
+    /// </summary>
+    Task<bool> AgregarAdministracionMedicamentoAsync(
+        Guid ingresoId,
+        RegistroAdministracionMedicamento administracion,
+        CancellationToken cancellationToken = default);
 }

@@ -8,5 +8,7 @@ public enum ViaAdministracion
     Subcutanea = 4,
     Inhalada = 5,
     Topica = 6,
-    Sublingual = 7
+    Sublingual = 7,
+    Rectal = 8,
+    Otra = 9
 }

@@ -84,6 +84,9 @@ public sealed class IngresoUrgencias
     /// <summary>Sangre de estabilización pedida a Banco de Sangre (CU15). CU24 la informa a Quirófano.</summary>
     public List<SolicitudSangreEstabilizacion> SolicitudesSangre { get; init; } = [];
 
+    /// <summary>Medicamentos administrados por Enfermería (CU20).</summary>
+    public List<RegistroAdministracionMedicamento> AdministracionesMedicamento { get; init; } = [];
+
     // Consultorio asignado (CU08 Reanimación / CU09)
     public string? ConsultorioAsignadoId { get; set; }
     public string? ConsultorioAsignadoNombre { get; set; }
