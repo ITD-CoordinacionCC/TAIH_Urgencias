@@ -55,3 +55,7 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Reportes de cobertura (se generan localmente con dotnet test + reportgenerator; no se suben)
+TestResults/
+coverage-report/
