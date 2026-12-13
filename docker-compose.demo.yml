@@ -206,6 +206,15 @@ services:
       Seguridad__Url: http://seguridad:8080
       ConnectionStrings__AlmacenEscritura: 'Host=almacen-db;Port=5432;Database=hsp_almacen;Username=almacen_escritor;Password="${ALMACEN_ESCRITOR_PASSWORD}"'
       ConnectionStrings__AlmacenLectura: 'Host=almacen-db;Port=5432;Database=hsp_almacen;Username=almacen_lector;Password="${ALMACEN_LECTOR_PASSWORD}"'
+      # Cuenta de servicio de Urgencias en la demo (ClientId=urg-backend): sin esto Almacén responde 403.
+      Seguridad__CuentasServicio__urg-backend__Modulo: URG
+      Seguridad__CuentasServicio__urg-backend__ModuloOrigen: URG
+      Seguridad__CuentasServicio__urg-backend__AreaId: a996c0a7-cef4-4540-a59a-653a49bf41fd
+      Seguridad__CuentasServicio__urg-backend__SolicitanteId: 6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23
+      Seguridad__CuentasServicio__urg-backend__Permisos__0: almacen.solicitudes.crear
+      Seguridad__CuentasServicio__urg-backend__Permisos__1: almacen.solicitudes.seguimiento
+      Seguridad__CuentasServicio__urg-backend__Permisos__2: almacen.solicitudes.recibir
+      Seguridad__CuentasServicio__urg-backend__Permisos__3: almacen.catalogo.leer
     depends_on: !override
       almacen-db:
         condition: service_healthy
