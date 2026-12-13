@@ -1,0 +1,256 @@
+# =====================================================================================
+#  Demo integrada: Urgencias + los módulos de los que depende, en una sola máquina.
+#
+#  Se usa JUNTO con docker-compose.yml (no lo reemplaza). Siempre por medio de:
+#      pwsh demo/preparar-demo.ps1        (primera vez: llaves, Seguridad, bases)
+#      pwsh demo/demo.ps1 up | down | logs (después)
+#
+#  Cada módulo se reutiliza desde SU PROPIO compose (extends), con sus Dockerfiles y sus
+#  scripts de base de datos tal como los probó su equipo. Aquí solo se cambia lo necesario
+#  para el "modo demo":
+#    - una sola base por módulo (sin réplicas) y sin frontends: cabe en una laptop;
+#    - sin puertos hacia la máquina (todo se habla por la red interna de Docker),
+#      salvo Seguridad en 127.0.0.1:5089 para que el script obtenga tokens;
+#    - cada módulo valida tokens con la Seguridad local (http://seguridad:8080).
+#  Urgencias conserva TODO lo suyo: Mongo con 3 nodos, 3 réplicas de la API y nginx.
+#
+#  Secretos: demo/.env.demo y demo/secretos/ se generan en la máquina y están en .gitignore.
+# =====================================================================================
+
+name: urgencias-demo
+
+x-urgencias-demo: &urgencias-demo
+  environment:
+    # Tokens de personas y de servicio: los valida la Seguridad local (RS256 + JWKS).
+    Jwt__Authority: http://seguridad:8080
+    Jwt__RequireHttpsMetadata: "false"
+    # Sin SSO en la demo: se entra pegando el token (pwsh demo/token.ps1 medico).
+    Seguridad__Url: ""
+    Seguridad__ClientId: ""
+    Seguridad__ClientSecret: ""
+
+    ModulosExternos__Modulos__TrabajoSocial__UsarHttp: "true"
+    ModulosExternos__Modulos__TrabajoSocial__BaseUrl: http://trabajo-social:5080
+    ModulosExternos__Modulos__TrabajoSocial__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__TrabajoSocial__ClientId: urg-backend
+    ModulosExternos__Modulos__TrabajoSocial__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__TrabajoSocial__TokenFijo: ""
+
+    ModulosExternos__Modulos__Imagenologia__UsarHttp: "true"
+    ModulosExternos__Modulos__Imagenologia__BaseUrl: http://imagenologia:8080
+    ModulosExternos__Modulos__Imagenologia__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__Imagenologia__ClientId: urg-backend
+    ModulosExternos__Modulos__Imagenologia__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__Imagenologia__TokenFijo: ""
+
+    ModulosExternos__Modulos__Farmacia__UsarHttp: "true"
+    ModulosExternos__Modulos__Farmacia__BaseUrl: http://farmacia:5109
+    ModulosExternos__Modulos__Farmacia__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__Farmacia__ClientId: urg-backend
+    ModulosExternos__Modulos__Farmacia__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__Farmacia__TokenFijo: ""
+
+    ModulosExternos__Modulos__Almacen__UsarHttp: "true"
+    ModulosExternos__Modulos__Almacen__BaseUrl: http://almacen:8080
+    ModulosExternos__Modulos__Almacen__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__Almacen__ClientId: urg-backend
+    ModulosExternos__Modulos__Almacen__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__Almacen__TokenFijo: ""
+
+    ModulosExternos__Modulos__Quirofano__UsarHttp: "true"
+    ModulosExternos__Modulos__Quirofano__BaseUrl: http://quirofano:8080
+    ModulosExternos__Modulos__Quirofano__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__Quirofano__ClientId: urg-backend
+    ModulosExternos__Modulos__Quirofano__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__Quirofano__TokenComoJson: "false"
+    ModulosExternos__Modulos__Quirofano__TokenFijo: ""
+
+services:
+  # ---------------------------------------------------------------- Urgencias (lo nuestro)
+  urgencias-api1:
+    <<: *urgencias-demo
+  urgencias-api2:
+    <<: *urgencias-demo
+  urgencias-api3:
+    <<: *urgencias-demo
+
+  # ---------------------------------------------------------------- Seguridad
+  seguridad-db:
+    extends:
+      file: ./modulos/seguridad/docker-compose.yml
+      service: db-primaria
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  seguridad:
+    extends:
+      file: ./modulos/seguridad/docker-compose.yml
+      service: api
+    environment:
+      ConnectionStrings__Seguridad: "Host=seguridad-db;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
+      ConnectionStrings__SeguridadLectura: "Host=seguridad-db;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
+      # Dirección con la que los demás contenedores descargan el JWKS.
+      Jwt__UrlPublica: http://seguridad:8080
+    depends_on: !override
+      seguridad-db:
+        condition: service_healthy
+    ports: !override
+      - "127.0.0.1:5089:8080"
+    networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Trabajo Social (SQL Server)
+  sqlserver:
+    extends:
+      file: ./modulos/trabajo-social/db/replica-setup/docker-compose.yml
+      service: sqlprimary
+    container_name: urgencias-demo-sqlserver
+    environment:
+      MSSQL_AGENT_ENABLED: "false"      # el Agent solo hace falta para la réplica
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    ports: !reset []
+    networks: !override [urgencias-network]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Admin_TAIH_2026!' -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  trabajo-social:
+    extends:
+      file: ./modulos/trabajo-social/db/replica-setup/docker-compose.yml
+      service: api
+    container_name: urgencias-demo-trabajo-social
+    environment:
+      - ConnectionStrings__Primary=Server=sqlserver,1433;Database=TAIH_TrabajoSocial;User Id=taih_app;Password=App_TAIH_2026!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - ConnectionStrings__Replica=Server=sqlserver,1433;Database=TAIH_TrabajoSocial;User Id=taih_app;Password=App_TAIH_2026!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Auth__Authority=http://seguridad:8080
+    depends_on: !override
+      sqlserver:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Imagenología
+  imagenologia-db:
+    extends:
+      file: ./modulos/imagenologia/compose.yaml
+      service: db
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  imagenologia:
+    extends:
+      file: ./modulos/imagenologia/compose.yaml
+      service: api
+    environment:
+      ConnectionStrings__HspImagenologia: "Host=imagenologia-db;Port=5432;Database=hsp_imagenologia;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      Seguridad__Url: http://seguridad:8080
+      Seguridad__AutenticacionHabilitada: "true"
+      Seguridad__SsoHabilitado: "false"
+    depends_on: !override
+      imagenologia-db:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Farmacia
+  farmacia-db:
+    extends:
+      file: ./modulos/farmacia/docker-compose.yml
+      service: db
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  farmacia:
+    extends:
+      file: ./modulos/farmacia/docker-compose.yml
+      service: api
+    environment:
+      ConnectionStrings__WriteDatabase: Host=farmacia-db;Port=5432;Database=hospital_farmacia;Username=postgres;Password=${FAR_PG_PASSWORD:-postgres}
+      ConnectionStrings__ReadDatabase: Host=farmacia-db;Port=5432;Database=hospital_farmacia;Username=postgres;Password=${FAR_PG_PASSWORD:-postgres}
+      Modulos__Seguridad__UrlBase: http://seguridad:8080
+      Modulos__Seguridad__Modo: Http
+    depends_on: !override
+      farmacia-db:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Almacén
+  almacen-db:
+    extends:
+      file: ./modulos/almacen/compose.almacen-v2.yaml
+      service: principal
+    volumes:
+      # Datos de prueba de integración (incluye el área de Urgencias que usa nuestro .env).
+      - ./modulos/almacen/infra/postgres/v2/datos-prueba-integracion.sql:/docker-entrypoint-initdb.d/99-datos-prueba-integracion.sql:ro
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  almacen:
+    extends:
+      file: ./modulos/almacen/compose.aplicacion-local.yaml
+      service: api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      AccesoLocal__Habilitado: "false"     # valida los tokens reales de la Seguridad local
+      Seguridad__Url: http://seguridad:8080
+      ConnectionStrings__AlmacenEscritura: 'Host=almacen-db;Port=5432;Database=hsp_almacen;Username=almacen_escritor;Password="${ALMACEN_ESCRITOR_PASSWORD}"'
+      ConnectionStrings__AlmacenLectura: 'Host=almacen-db;Port=5432;Database=hsp_almacen;Username=almacen_lector;Password="${ALMACEN_LECTOR_PASSWORD}"'
+    depends_on: !override
+      almacen-db:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Quirófano
+  quirofano-db:
+    extends:
+      file: ./modulos/quirofano/docker-compose.yml
+      service: db-principal
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+  quirofano:
+    extends:
+      file: ./modulos/quirofano/docker-compose.yml
+      service: api
+    environment:
+      ConnectionStrings__Escritura: "Host=quirofano-db;Port=5432;Database=quirofano;Username=${QX_DB_API_USUARIO};Password=${QX_DB_API_PASSWORD}"
+      ConnectionStrings__Lectura: "Host=quirofano-db;Port=5432;Database=quirofano;Username=${QX_DB_API_USUARIO};Password=${QX_DB_API_PASSWORD}"
+      Seguridad__Url: http://seguridad:8080
+      Seguridad__RequiereHttps: "false"
+      Modulos__TrabajoSocial__Url: http://trabajo-social:5080
+      Modulos__Farmacia__Url: http://farmacia:5109
+      Modulos__Almacen__Url: http://almacen:8080
+      Modulos__Imagenologia__Url: http://imagenologia:8080
+    depends_on: !override
+      quirofano-db:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    ports: !reset []
+    networks: !override [urgencias-network]
+
+secrets:
+  # Llave privada RS256 de la Seguridad local (la genera preparar-demo.ps1; nunca se sube).
+  jwt_privada:
+    file: ./demo/secretos/jwt-privada.pem
+
+volumes:
+  # Volúmenes que declaran los compose de cada módulo (extends no los trae).
+  primaria-datos:
+  sqlprimary-data:
+  imagenologia_pgdata:
+  imagenologia_dpkeys:
+  datos-postgres:
+  principal_v2:
+  db-principal-datos:

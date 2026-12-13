@@ -59,3 +59,7 @@ nunit-*.xml
 # Reportes de cobertura (se generan localmente con dotnet test + reportgenerator; no se suben)
 TestResults/
 coverage-report/
+
+# Demo integrada: secretos generados en cada máquina (nunca al repo)
+demo/.env.demo
+demo/secretos/

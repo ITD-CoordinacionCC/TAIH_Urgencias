@@ -1,0 +1,24 @@
+[submodule "modulos/seguridad"]
+	path = modulos/seguridad
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Seguridad.git
+	branch = features/develop
+[submodule "modulos/trabajo-social"]
+	path = modulos/trabajo-social
+	url = https://github.com/ITD-CoordinacionCC/TAIH_TrabajoSocial.git
+	branch = develop
+[submodule "modulos/imagenologia"]
+	path = modulos/imagenologia
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Imagenologia.git
+	branch = develop
+[submodule "modulos/farmacia"]
+	path = modulos/farmacia
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Farmacias.git
+	branch = develop
+[submodule "modulos/almacen"]
+	path = modulos/almacen
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Almacen.git
+	branch = develop
+[submodule "modulos/quirofano"]
+	path = modulos/quirofano
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Quirofano.git
+	branch = develop

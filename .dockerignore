@@ -13,3 +13,8 @@ Urgencias.Tests
 pruebas-carga
 nginx
 docker-compose.yml
+
+# Repos de los otros módulos y archivos de la demo: no van en la imagen de Urgencias
+modulos
+demo
+docker-compose.demo.yml
