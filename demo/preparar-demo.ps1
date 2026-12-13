@@ -137,7 +137,7 @@ Register-Aplicacion 'qx-web' 'Quirófano (demo integrada)' 'QX' 'QX_SEGURIDAD_CL
 # ------------------------------------------------------------------ 4. Base de Trabajo Social (SQL Server)
 Write-Host "[4/5] Preparando la base de Trabajo Social..." -ForegroundColor Cyan
 Invoke-Compose up -d sqlserver
-$sqlcmd = @('exec', 'urgencias-demo-sqlserver', '/opt/mssql-tools18/bin/sqlcmd', '-S', 'localhost', '-U', 'sa', '-P', 'Admin_TAIH_2026!', '-C', '-b')
+$sqlcmd = @('exec', 'urgencias-demo-sqlserver', '/opt/mssql-tools18/bin/sqlcmd', '-S', 'localhost', '-U', 'sa', '-P', 'Admin_TAIH_2026!', '-C', '-I', '-b')
 $limite = (Get-Date).AddMinutes(3)
 do {
     Start-Sleep -Seconds 5
@@ -157,6 +157,15 @@ if ("$existe".Trim() -eq '1') {
         if ($LASTEXITCODE -ne 0) { throw "Falló el script de Trabajo Social $s" }
         Write-Host "  $s"
     }
+}
+
+# SP de lectura get_derechohabiencia_x_uuid (CU02 de Urgencias), idempotente (CREATE OR ALTER).
+if (Test-Path 'modulos/trabajo-social/db/replica-setup/replica/05-REPLICA-farmacia.sql') {
+    docker @sqlcmd -i '/scripts-replica/05-REPLICA-farmacia.sql' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Falló el script de Trabajo Social 05-REPLICA-farmacia.sql' }
+    docker @sqlcmd -d TAIH_TrabajoSocial -Q 'GRANT EXECUTE TO taih_app;' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudieron otorgar permisos EXECUTE a taih_app' }
+    Write-Host '  05-REPLICA-farmacia.sql (get_derechohabiencia_x_uuid)'
 }
 
 # ------------------------------------------------------------------ 5. Todo arriba

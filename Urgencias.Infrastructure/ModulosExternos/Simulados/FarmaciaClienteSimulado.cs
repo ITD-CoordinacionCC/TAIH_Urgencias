@@ -21,6 +21,15 @@ public sealed class FarmaciaClienteSimulado : IFarmaciaCliente
     private static readonly IReadOnlyDictionary<string, (string Descripcion, int Existencia)> CuadroBasicoSimulado =
         new Dictionary<string, (string Descripcion, int Existencia)>(StringComparer.OrdinalIgnoreCase)
         {
+            // Claves CNIS reales sembradas en TAIH_Farmacias (compatibilidad con el combo de Medicamentos)
+            ["010000010400"] = ("Paracetamol 500 mg, tableta", 200),
+            ["010000061100"] = ("Epinefrina 1 mg / 1 mL, solución inyectable", 50),
+            ["010000104200"] = ("Metformina 850 mg, tableta", 100),
+            ["010000024200"] = ("Propofol 200 mg / 20 mL, emulsión inyectable", 20),
+            ["010000210200"] = ("Morfina (Sulfato) 10 mg / 1 mL, solución inyectable", 15),
+            ["010000415000"] = ("Insulina Glargina 100 UI / mL, pluma prellenada", 30),
+            ["010000382000"] = ("Albúmina Humana 20%, frasco 50 mL", 10),
+            // Claves heredadas del simulador original (conservadas para compatibilidad de pruebas)
             ["SIM-MED-001"] = ("Paracetamol 500 mg, tableta", 200),
             ["SIM-MED-002"] = ("Ketorolaco 30 mg/ml, solución inyectable", 20),
             ["SIM-MED-003"] = ("Ceftriaxona 1 g, solución inyectable", 4),

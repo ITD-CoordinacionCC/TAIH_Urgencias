@@ -107,6 +107,9 @@ services:
     environment:
       MSSQL_AGENT_ENABLED: "false"      # el Agent solo hace falta para la réplica
       MSSQL_MEMORY_LIMIT_MB: "2048"
+    volumes:
+      # SPs de lectura (get_derechohabiencia_x_uuid) para la base única de la demo (sin réplica).
+      - ./modulos/trabajo-social/db/replica-setup/replica:/scripts-replica:ro
     ports: !reset []
     networks: !override [urgencias-network]
     healthcheck:

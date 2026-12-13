@@ -366,6 +366,11 @@ public sealed class ModulosExternosHttpEdgeCasesTests
         Assert.Equal("DEFUNCION", TrabajoSocialClienteHttp.MapearTipoAviso(TipoNotificacionTrabajoSocial.Defuncion));
         Assert.Equal("CASO_MEDICO_LEGAL", TrabajoSocialClienteHttp.MapearTipoAviso(TipoNotificacionTrabajoSocial.CasoMedicoLegal));
         Assert.Equal("RECHAZO_INGRESO", TrabajoSocialClienteHttp.MapearTipoAviso((TipoNotificacionTrabajoSocial)999));
+
+        Assert.Equal(string.Empty, TrabajoSocialClienteHttp.AcortarMotivo("   "));
+        Assert.Equal("Motivo breve", TrabajoSocialClienteHttp.AcortarMotivo("  Motivo breve  "));
+        var motivoLargo = new string('A', 75);
+        Assert.Equal(TrabajoSocialClienteHttp.MaxLongitudMotivo, TrabajoSocialClienteHttp.AcortarMotivo(motivoLargo).Length);
     }
 
     // ---- Expediente Clínico ----

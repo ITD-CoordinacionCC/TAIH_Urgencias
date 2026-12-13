@@ -38,7 +38,7 @@ public sealed class PaginasValoracionTests
         pagina.OnGet();
 
         Assert.Equal(Folio, pagina.Folio);
-        Assert.Contains("Paracetamol", MedicamentosModel.NombreDe("sim-med-001"));
+        Assert.Contains("Paracetamol", MedicamentosModel.NombreDe("010000010400"));
         Assert.Null(MedicamentosModel.NombreDe("NO-EXISTE"));
     }
 
@@ -71,7 +71,7 @@ public sealed class PaginasValoracionTests
             Folio = $" {Folio} ",
             Partidas =
             [
-                new MedicamentosModel.PartidaFormulario { Clave = "SIM-MED-001" },
+                new MedicamentosModel.PartidaFormulario { Clave = "010000010400" },
                 new MedicamentosModel.PartidaFormulario { Clave = "CLAVE-EXT" }
             ]
         }, RolesUrgencias.Medico);

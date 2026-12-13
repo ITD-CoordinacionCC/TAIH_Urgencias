@@ -17,15 +17,16 @@ public sealed class MedicamentosModel : PaginaUrgenciasModel
 {
     public const int PartidasEnPantalla = 3;
 
-    /// <summary>Cuadro básico de Farmacia simulada (no hay consulta de catálogo todavía).</summary>
+    /// <summary>Claves CNIS alineadas al catálogo de Farmacia (también admitidas por el simulador).</summary>
     public static readonly IReadOnlyList<(string Clave, string Nombre)> CuadroBasico =
     [
-        ("SIM-MED-001", "Paracetamol 500 mg, tableta"),
-        ("SIM-MED-002", "Ketorolaco 30 mg/ml, solución inyectable"),
-        ("SIM-MED-003", "Ceftriaxona 1 g, solución inyectable"),
-        ("SIM-MED-004", "Omeprazol 40 mg, solución inyectable"),
-        ("SIM-MED-005", "Cloruro de sodio 0.9 %, solución inyectable 1000 ml"),
-        ("SIM-MED-006", "Bencilpenicilina procaínica 800 000 UI, suspensión inyectable")
+        ("010000010400", "Paracetamol 500 mg, tableta"),
+        ("010000061100", "Epinefrina 1 mg / 1 mL, solución inyectable"),
+        ("010000104200", "Metformina 850 mg, tableta"),
+        ("010000024200", "Propofol 200 mg / 20 mL, emulsión inyectable"),
+        ("010000210200", "Morfina (Sulfato) 10 mg / 1 mL, solución inyectable"),
+        ("010000415000", "Insulina Glargina 100 UI / mL, pluma prellenada"),
+        ("010000382000", "Albúmina Humana 20%, frasco 50 mL")
     ];
 
     private readonly ISender _sender;

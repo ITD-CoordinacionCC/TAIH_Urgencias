@@ -111,7 +111,7 @@ public sealed class TrabajoSocialClienteHttp : ClienteModuloExternoHttpBase, ITr
                     folioReferencia = solicitud.FolioIngreso,
                     tipoAviso = MapearTipoAviso(solicitud.Tipo),
                     pacienteUuid = solicitud.PacienteUuid?.ToString("D"),
-                    motivo = solicitud.Motivo,
+                    motivo = AcortarMotivo(solicitud.Motivo),
                     descripcion = $"Enviado por {solicitud.EnviadoPor}: {solicitud.Motivo}",
                     fechaAviso = HoraMexico.Formatear(ahoraUtc),
                     fechaDefuncion = solicitud.Tipo == TipoNotificacionTrabajoSocial.Defuncion
@@ -142,6 +142,23 @@ public sealed class TrabajoSocialClienteHttp : ClienteModuloExternoHttpBase, ITr
             ?? string.Empty;
 
         return new AcuseNotificacionTrabajoSocial(folioFinal, DateTimeOffset.UtcNow);
+    }
+
+    public const int MaxLongitudMotivo = 60;
+
+    /// <summary>
+    /// La columna dbo.ts_aviso_externo.motivo en Trabajo Social es VARCHAR(60);
+    /// el texto completo siempre viaja en descripcion (VARCHAR(1000)).
+    /// </summary>
+    public static string AcortarMotivo(string? motivo)
+    {
+        if (string.IsNullOrWhiteSpace(motivo))
+        {
+            return string.Empty;
+        }
+
+        var limpio = motivo.Trim();
+        return limpio.Length <= MaxLongitudMotivo ? limpio : limpio[..MaxLongitudMotivo].TrimEnd();
     }
 
     public static string MapearTipoAviso(TipoNotificacionTrabajoSocial tipo) => tipo switch
