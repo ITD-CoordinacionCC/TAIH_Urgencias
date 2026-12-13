@@ -61,7 +61,7 @@ public static class PaqueteExpedienteMapeo
         var egreso = ingreso.Egreso
             ?? throw new InvalidOperationException("Los documentos para Expediente se arman al egresar al paciente.");
 
-        // Expediente exige autorPersonalUuid en todo documento: si una nota no lo trae, firma el médico que egresa.
+        // Expediente exige autorPersonalUuid en cada documento: si una nota no lo trae, firma el médico que egresa.
         var autorRespaldo = egreso.PersonalUuid ?? ingreso.Valoracion?.MedicoPersonalUuid;
 
         var documentos = new List<DocumentoClinicoExpediente>();

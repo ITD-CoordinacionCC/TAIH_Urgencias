@@ -34,7 +34,7 @@ public sealed class EgresoYReporteAtencionTests
         _usuario.Nombre.Returns("Dra. Prueba");
         _usuario.PersonalUuid.Returns(Guid.Parse("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23"));
         _registro.RegistrarEgresoAsync(Arg.Any<Guid>(), Arg.Any<EgresoUrgencias>(), Arg.Any<CancellationToken>()).Returns(true);
-        _registro.ActualizarEnvioReporteAsync(default, default!, default, default, default, default).ReturnsForAnyArgs(true);
+        _registro.ActualizarEnvioReporteAsync(Guid.Empty, default!, default, default, default, default).ReturnsForAnyArgs(true);
         _catalogo.ObtenerPorCodigoAsync("I46.9", Arg.Any<CancellationToken>())
             .Returns(DiagnosticoCie10.Crear("I46.9", "Paro cardíaco, no especificado"));
         _expediente.EnviarDocumentoClinicoAsync(Arg.Any<DocumentoClinicoExpediente>(), Arg.Any<CancellationToken>())
@@ -155,7 +155,7 @@ public sealed class EgresoYReporteAtencionTests
             CancellationToken.None);
 
         Assert.Equal("CIE10_NO_ENCONTRADO", resultado.CodigoError);
-        await _registro.DidNotReceiveWithAnyArgs().RegistrarEgresoAsync(default, default!, default);
+        await _registro.DidNotReceiveWithAnyArgs().RegistrarEgresoAsync(Guid.Empty, default!, default);
     }
 
     [Fact]

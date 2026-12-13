@@ -55,15 +55,10 @@ public static class LectorReferenciaExterna
             return null;
         }
 
-        foreach (var p in objeto.EnumerateObject())
-        {
-            if (string.Equals(p.Name, nombre, StringComparison.OrdinalIgnoreCase))
-            {
-                return p.Value;
-            }
-        }
-
-        return null;
+        return objeto.EnumerateObject()
+            .Where(propiedad => string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+            .Select(propiedad => (JsonElement?)propiedad.Value)
+            .FirstOrDefault();
     }
 
     private static string? Texto(JsonElement objeto, string nombre) =>

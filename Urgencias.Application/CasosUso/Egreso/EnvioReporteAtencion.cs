@@ -12,7 +12,7 @@ public sealed record ResultadoEnvioReporte(string Estado, string? FolioDocumento
 /// <summary>
 /// Manda a Expediente los documentos del folio (CU29) y guarda el resultado. Lo usan CU26 (al egresar)
 /// y el reenvío. Orden que pidió Expediente: nota inicial, notas de evolución, reporte y, al final, la defunción.
-/// Como la llave es el folioReferencia, un reenvío repite todo sin duplicar (Expediente responde 200).
+/// Como la llave es el folioReferencia, un reenvío repite el envío completo sin duplicar (Expediente responde 200).
 /// Nunca lanza por fallas de Expediente: el egreso ya quedó guardado y queda PENDIENTE_ENVIO.
 /// </summary>
 public static class EnvioReporteAtencion

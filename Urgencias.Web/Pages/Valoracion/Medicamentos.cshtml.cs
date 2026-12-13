@@ -78,9 +78,9 @@ public sealed class MedicamentosModel : PaginaUrgenciasModel
             return Page();
         }
 
-        foreach (var partida in elegidos)
+        foreach (var clave in elegidos.Select(partida => partida.Clave!))
         {
-            var nombre = NombreDe(partida.Clave!) ?? partida.Clave!;
+            var nombre = NombreDe(clave) ?? clave;
             var resultado = await EjecutarAsync(_sender, new ValidarAlergiasQuery(FolioActual(), nombre), cancellationToken);
             if (resultado is { Exito: true, Valor: not null })
             {

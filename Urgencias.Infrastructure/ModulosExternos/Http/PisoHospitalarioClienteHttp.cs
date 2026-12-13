@@ -207,20 +207,17 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
 
     private static string? LeerTexto(JsonElement objeto, string nombre)
     {
-        foreach (var propiedad in objeto.EnumerateObject())
-        {
-            if (string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
-            {
-                return propiedad.Value.ValueKind switch
-                {
-                    JsonValueKind.String => propiedad.Value.GetString(),
-                    JsonValueKind.Number => propiedad.Value.GetRawText(),
-                    _ => null
-                };
-            }
-        }
+        var valor = objeto.EnumerateObject()
+            .Where(propiedad => string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+            .Select(propiedad => (JsonElement?)propiedad.Value)
+            .FirstOrDefault();
 
-        return null;
+        return valor?.ValueKind switch
+        {
+            JsonValueKind.String => valor.Value.GetString(),
+            JsonValueKind.Number => valor.Value.GetRawText(),
+            _ => null
+        };
     }
 
     private static CamaAsignadaDto? DescribirCama(AtributosReserva a)
@@ -232,9 +229,19 @@ public sealed class PisoHospitalarioClienteHttp : ClienteModuloExternoHttpBase, 
             return null;
         }
 
-        var clave = habitacion is not null && cama is not null
-            ? $"Habitación {habitacion} · Cama {cama}"
-            : habitacion is not null ? $"Habitación {habitacion}" : $"Cama {cama}";
+        string clave;
+        if (habitacion is not null && cama is not null)
+        {
+            clave = $"Habitación {habitacion} · Cama {cama}";
+        }
+        else if (habitacion is not null)
+        {
+            clave = $"Habitación {habitacion}";
+        }
+        else
+        {
+            clave = $"Cama {cama}";
+        }
 
         return new CamaAsignadaDto(clave, a.Servicio, a.FechaAsignacion);
     }

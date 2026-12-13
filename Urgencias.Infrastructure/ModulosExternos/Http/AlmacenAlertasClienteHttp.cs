@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -110,19 +111,11 @@ public sealed class AlmacenAlertasClienteHttp : ClienteModuloExternoHttpBase, IA
                 continue;
             }
 
-            var insumo = Propiedad(atributos, "insumo") is { } i
-                ? i.ValueKind == JsonValueKind.Object
-                    ? Texto(i, "nombre") ?? Texto(i, "descripcion") ?? Texto(i, "clave")
-                    : Valor(i)
-                : Texto(atributos, "nombreInsumo") ?? Texto(atributos, "claveInsumo");
+            var insumo = LeerInsumo(atributos);
+            var disponibilidad = LeerDisponibilidad(atributos);
 
-            var disponibilidad = Propiedad(atributos, "disponibilidad") is { } d
-                ? d.ValueKind == JsonValueKind.Object
-                    ? string.Join(" ", new[] { Texto(d, "cantidad"), Texto(d, "unidad"), Texto(d, "estado") }.Where(t => !string.IsNullOrWhiteSpace(t)))
-                    : Valor(d)
-                : null;
-
-            DateTime? fecha = DateTime.TryParse(Texto(atributos, "fechaDeteccion"), out var f) ? f : null;
+            DateTime? fecha = DateTime.TryParse(
+                Texto(atributos, "fechaDeteccion"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : null;
 
             alertas.Add(new AlertaInsumoDto(id, insumo ?? "Insumo sin nombre", disponibilidad, fecha));
         }
@@ -130,17 +123,42 @@ public sealed class AlmacenAlertasClienteHttp : ClienteModuloExternoHttpBase, IA
         return alertas;
     }
 
-    private static JsonElement? Propiedad(JsonElement objeto, string nombre)
+    /// <summary>El insumo puede venir como objeto (nombre/descripción/clave), como texto, o en campos sueltos.</summary>
+    private static string? LeerInsumo(JsonElement atributos)
     {
-        foreach (var p in objeto.EnumerateObject())
+        if (Propiedad(atributos, "insumo") is not { } insumo)
         {
-            if (string.Equals(p.Name, nombre, StringComparison.OrdinalIgnoreCase))
-            {
-                return p.Value;
-            }
+            return Texto(atributos, "nombreInsumo") ?? Texto(atributos, "claveInsumo");
         }
 
-        return null;
+        return insumo.ValueKind == JsonValueKind.Object
+            ? Texto(insumo, "nombre") ?? Texto(insumo, "descripcion") ?? Texto(insumo, "clave")
+            : Valor(insumo);
+    }
+
+    /// <summary>La disponibilidad puede venir como objeto (cantidad, unidad, estado) o como texto.</summary>
+    private static string? LeerDisponibilidad(JsonElement atributos)
+    {
+        if (Propiedad(atributos, "disponibilidad") is not { } disponibilidad)
+        {
+            return null;
+        }
+
+        if (disponibilidad.ValueKind != JsonValueKind.Object)
+        {
+            return Valor(disponibilidad);
+        }
+
+        var partes = new[] { Texto(disponibilidad, "cantidad"), Texto(disponibilidad, "unidad"), Texto(disponibilidad, "estado") };
+        return string.Join(" ", partes.Where(t => !string.IsNullOrWhiteSpace(t)));
+    }
+
+    private static JsonElement? Propiedad(JsonElement objeto, string nombre)
+    {
+        return objeto.EnumerateObject()
+            .Where(propiedad => string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+            .Select(propiedad => (JsonElement?)propiedad.Value)
+            .FirstOrDefault();
     }
 
     private static string? Texto(JsonElement objeto, string nombre) =>

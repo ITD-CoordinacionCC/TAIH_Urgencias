@@ -106,7 +106,7 @@ public sealed class NotaEvolucionEHistorialTests
 
         Assert.False(resultado.Exito);
         Assert.Equal("NOTA_INICIAL_REQUERIDA", resultado.CodigoError);
-        await _registro.DidNotReceiveWithAnyArgs().AgregarNotaEvolucionAsync(default, default!, default);
+        await _registro.DidNotReceiveWithAnyArgs().AgregarNotaEvolucionAsync(Guid.Empty, default!, default);
     }
 
     [Fact]

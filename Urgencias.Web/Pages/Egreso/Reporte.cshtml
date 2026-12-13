@@ -29,6 +29,12 @@
 @if (Model.Reporte is { } dto)
 {
     var r = dto.Reporte;
+    var claseEnvio = dto.EstadoEnvio switch
+    {
+        "ENVIADO" => "text-bg-success",
+        "RECHAZADO" => "text-bg-danger",
+        _ => "text-bg-warning"
+    };
     <div class="card mb-3">
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between gap-2">
@@ -37,7 +43,7 @@
                     <div class="small text-muted"><span class="font-monospace">@r.FolioReferencia</span> · @r.TipoEgreso · egresó @dto.MedicoEgreso</div>
                 </div>
                 <div class="text-end">
-                    <span class="badge @(dto.EstadoEnvio == "ENVIADO" ? "text-bg-success" : dto.EstadoEnvio == "RECHAZADO" ? "text-bg-danger" : "text-bg-warning")">Expediente: @dto.EstadoEnvio</span>
+                    <span class="badge @claseEnvio">Expediente: @dto.EstadoEnvio</span>
                     @if (dto.FolioDocumentoExpediente is { } doc)
                     {
                         <div class="small font-monospace">@doc</div>

@@ -85,7 +85,10 @@ public sealed class SimuladosExpedienteYAlmacenTests
     [Fact]
     public async Task Almacen_AcusarAlertaExistente_Funciona()
     {
-        await new AlmacenAlertasClienteSimulado().AcusarAlertaAsync("ALR-SIM-0002", Guid.NewGuid(), null);
+        var acuse = new AlmacenAlertasClienteSimulado().AcusarAlertaAsync("ALR-SIM-0002", Guid.NewGuid(), null);
+
+        await acuse;
+        Assert.True(acuse.IsCompletedSuccessfully);
     }
 
     [Fact]

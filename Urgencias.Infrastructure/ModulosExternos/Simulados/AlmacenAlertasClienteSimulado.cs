@@ -11,8 +11,8 @@ public sealed class AlmacenAlertasClienteSimulado : IAlmacenAlertasCliente
 {
     private static readonly IReadOnlyList<AlertaInsumoDto> Alertas =
     [
-        new("ALR-SIM-0001", "Solución Hartmann 1000 ml", "3 piezas", new DateTime(2026, 12, 10, 21, 15, 0)),
-        new("ALR-SIM-0002", "Catéter intravenoso 18G", "Agotado", new DateTime(2026, 12, 10, 22, 40, 0))
+        new("ALR-SIM-0001", "Solución Hartmann 1000 ml", "3 piezas", new DateTime(2026, 12, 10, 21, 15, 0, DateTimeKind.Unspecified)),
+        new("ALR-SIM-0002", "Catéter intravenoso 18G", "Agotado", new DateTime(2026, 12, 10, 22, 40, 0, DateTimeKind.Unspecified))
     ];
 
     public Task<IReadOnlyList<AlertaInsumoDto>> ListarAlertasPendientesAsync(CancellationToken cancellationToken = default)

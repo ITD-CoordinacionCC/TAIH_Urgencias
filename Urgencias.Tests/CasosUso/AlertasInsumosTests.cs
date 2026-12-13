@@ -45,7 +45,7 @@ public sealed class AlertasInsumosTests
         var resultado = await Confirmar().Handle(new ConfirmarAlertaInsumoCommand("ALR-0001"), CancellationToken.None);
 
         Assert.Equal("PERSONAL_SIN_IDENTIFICADOR", resultado.CodigoError);
-        await _almacen.DidNotReceiveWithAnyArgs().AcusarAlertaAsync(default!, default, default, default);
+        await _almacen.DidNotReceiveWithAnyArgs().AcusarAlertaAsync(default!, Guid.Empty, default, default);
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class AlertasInsumosTests
     [InlineData(HttpStatusCode.ServiceUnavailable, "ALMACEN_NO_DISPONIBLE")]
     public async Task Confirmar_ErroresDeAlmacen_SeTraducenParaElUsuario(HttpStatusCode status, string codigo)
     {
-        _almacen.AcusarAlertaAsync(default!, default, default, default)
+        _almacen.AcusarAlertaAsync(default!, Guid.Empty, default, default)
             .ThrowsAsyncForAnyArgs(new HttpRequestException("error", null, status));
 
         var resultado = await Confirmar().Handle(new ConfirmarAlertaInsumoCommand("ALR-0001"), CancellationToken.None);
@@ -88,8 +88,8 @@ public sealed class AlertasInsumosTests
     {
         _almacen.ListarAlertasPendientesAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
-            new AlertaInsumoDto("A", "Gasas", "5", new DateTime(2026, 12, 10, 8, 0, 0)),
-            new AlertaInsumoDto("B", "Guantes", "0", new DateTime(2026, 12, 10, 9, 0, 0))
+            new AlertaInsumoDto("A", "Gasas", "5", new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Unspecified)),
+            new AlertaInsumoDto("B", "Guantes", "0", new DateTime(2026, 12, 10, 9, 0, 0, DateTimeKind.Unspecified))
         });
 
         var resultado = await new ConsultarAlertasInsumosHandler(_almacen).Handle(new ConsultarAlertasInsumosQuery(), CancellationToken.None);

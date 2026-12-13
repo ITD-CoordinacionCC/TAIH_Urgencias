@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using Urgencias.Application.Comun;
 using Urgencias.Application.Repositorios;
@@ -137,7 +138,8 @@ public sealed class ConsultarHistorialAtencionHandler
     {
         var glucosa = s.GlucosaMgDl is { } g ? $" · Glucosa {g}" : string.Empty;
 
-        return FormattableString.Invariant(
+        return string.Create(
+            CultureInfo.InvariantCulture,
             $"TA {s.PresionSistolicaMmHg}/{s.PresionDiastolicaMmHg} · FC {s.FrecuenciaCardiacaLpm} · FR {s.FrecuenciaRespiratoriaRpm} · T {s.TemperaturaCelsius:0.0} °C · SpO2 {s.SaturacionOxigenoPorcentaje}% · Glasgow {s.EscalaGlasgow} · EVA {s.EscalaDolorEva}{glucosa}");
     }
 }

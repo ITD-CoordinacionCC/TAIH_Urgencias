@@ -7,6 +7,7 @@ public class PrivacyModel : PageModel
 {
     public void OnGet()
     {
+        // Página informativa estática: no carga datos ni ejecuta casos de uso.
     }
 }
 

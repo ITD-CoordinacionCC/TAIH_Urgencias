@@ -17,7 +17,16 @@
 
 @foreach (var r in Model.RevisionAlergias)
 {
-    <div class="alert @(r.Coincidencias.Any() ? "alert-danger" : r.Verificado ? "alert-success" : "alert-warning")" role="status">
+    var claseAlerta = "alert-warning";
+    if (r.Coincidencias.Any())
+    {
+        claseAlerta = "alert-danger";
+    }
+    else if (r.Verificado)
+    {
+        claseAlerta = "alert-success";
+    }
+    <div class="alert @claseAlerta" role="status">
         <strong>@r.Medicamento</strong>:
         @if (r.Coincidencias.Any())
         {
