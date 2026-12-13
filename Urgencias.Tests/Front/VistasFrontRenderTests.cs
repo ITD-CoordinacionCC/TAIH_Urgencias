@@ -119,6 +119,7 @@ public sealed partial class VistasFrontRenderTests : IClassFixture<VistasFrontRe
         Responder<AsignarPacienteAConsultorioCommand, AsignarPacienteAConsultorioResponse>(sender, c => Resultado<AsignarPacienteAConsultorioResponse>.Ok(
             new AsignarPacienteAConsultorioResponse(c.Folio, PrioridadTriage.Verde, "C3", "Consultorio Tres", "Adultos", "M3", "Dr. Tres", 4, 10, 40)));
         AgregarRespuestasTanda3(sender);
+        AgregarRespuestasTanda5(sender);
         return sender;
     }
 

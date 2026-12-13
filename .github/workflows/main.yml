@@ -34,14 +34,40 @@ jobs:
       - name: Compilar solución (Release + SonarAnalyzer.CSharp)
         run: dotnet build TAIH_Urgencias.sln --configuration Release --no-restore
 
+      - name: Levantar MongoDB 7.0 (replica set rs0) para pruebas de integración
+        shell: bash
+        run: |
+          docker run -d --name mongo-ci -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-ci mongosh --quiet --eval "db.runCommand({ ping: 1 }).ok" 2>/dev/null | grep -q 1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec mongo-ci mongosh --quiet --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "127.0.0.1:27017"}]})'
+          for i in $(seq 1 30); do
+            if docker exec mongo-ci mongosh --quiet --eval "rs.isMaster().ismaster" 2>/dev/null | grep -q true; then
+              break
+            fi
+            sleep 1
+          done
+
       - name: Ejecutar pruebas unitarias e integración con cobertura
+        env:
+          TEST_MONGODB_CONNECTION: mongodb://127.0.0.1:27017/?directConnection=true
         run: >-
           dotnet test TAIH_Urgencias.sln
           --configuration Release
           --no-build
           --verbosity normal
+          --settings coverage.runsettings
           --collect:"XPlat Code Coverage"
           --results-directory ./TestResults
+
+      - name: Detener contenedor temporal de MongoDB
+        if: always()
+        shell: bash
+        run: docker rm -f mongo-ci || true
 
       - name: Generar resumen de cobertura en GitHub Actions
         if: always()

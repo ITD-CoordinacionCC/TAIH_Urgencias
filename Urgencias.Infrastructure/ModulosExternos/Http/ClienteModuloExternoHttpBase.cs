@@ -371,7 +371,7 @@ public abstract class ClienteModuloExternoHttpBase
             .EnumerateObject()
             .FirstOrDefault(p => string.Equals(p.Name, nombre, StringComparison.OrdinalIgnoreCase));
 
-        if (!string.IsNullOrEmpty(encontrada.Name))
+        if (encontrada.Value.ValueKind != JsonValueKind.Undefined)
         {
             valor = encontrada.Value;
             return true;
