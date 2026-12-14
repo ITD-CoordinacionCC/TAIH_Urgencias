@@ -2,10 +2,22 @@
 
 El profesor pidió que cada equipo levante en su propio proyecto los módulos de los que depende.
 Con esta carpeta, **un solo script** levanta Urgencias junto con Seguridad, Trabajo Social,
-Imagenología, Farmacia, Almacén y Quirófano en la misma máquina, sin túneles ni IPs de otros equipos.
+Imagenología, Farmacia, Almacén, Quirófano, Expediente y Banco de Sangre en la misma máquina, sin
+túneles ni IPs de otros equipos.
 
-> Pendientes de agregar cuando sus equipos confirmen rama y Dockerfile: Expediente, Piso y Banco de Sangre.
-> Mientras, Urgencias usa con ellos lo que diga el `.env` (simulador o su túnel).
+> Pendiente: **Piso** (su repo aún no tiene Dockerfile). Mientras, Urgencias usa con Piso lo que
+> diga el `.env` (simulador o su túnel).
+
+| Módulo | Rama / versión | Base de datos en la demo |
+|---|---|---|
+| Seguridad | `features/develop` | PostgreSQL propio |
+| Trabajo Social | `develop` | SQL Server compartido (base `TAIH_TrabajoSocial`) |
+| Imagenología | `develop` | PostgreSQL propio |
+| Farmacia | `develop` | PostgreSQL propio |
+| Almacén | `develop` | PostgreSQL propio (con sus datos de prueba de integración) |
+| Quirófano | `develop` | PostgreSQL propio |
+| Expediente | `features/expediente-clinico` | Nuestro Mongo (replica set), base `hospital_expediente` |
+| Banco de Sangre | `feature/docker-api-banco-sangre` (código de `2a3827c` + Dockerfile) | SQL Server compartido (base `BancoSangreDb`) |
 
 ## Cómo está armado
 
@@ -16,7 +28,9 @@ Imagenología, Farmacia, Almacén y Quirófano en la misma máquina, sin túnele
   - una base por módulo, **sin réplicas** y **sin frontends** de los otros módulos (cabe en una laptop);
   - sin puertos hacia la máquina; todo se habla por la red interna de Docker
     (excepción: Seguridad en `127.0.0.1:5089`, para pedir tokens);
-  - cada módulo valida los tokens con la **Seguridad local** (`http://seguridad:8080`, RS256 + JWKS).
+  - cada módulo valida los tokens con la **Seguridad local** (`http://seguridad:8080`, RS256 + JWKS);
+  - Banco de Sangre solo acepta HTTP desde la misma máquina, así que un nginx comparte la red de su
+    contenedor y hace de "localhost" (igual que como ellos lo probaron), sin cambiar su código.
 - Urgencias conserva todo lo suyo: Mongo con 3 nodos, 3 réplicas de la API y nginx.
 
 ## Requisitos
@@ -42,8 +56,16 @@ El script (se puede volver a ejecutar sin problema):
    `demo/secretos/`. **Ninguno de los dos se sube a git** (están en `.gitignore`).
 3. Levanta Seguridad y da de alta los roles, tres usuarios de prueba de Urgencias y las aplicaciones
    de servicio (`urg-backend` para nosotros y `qx-web`, que Quirófano necesita para arrancar).
-4. Crea la base de Trabajo Social en SQL Server con los scripts de su equipo (sin los de réplica).
-5. Levanta todo. La primera vez compila 7 imágenes y tarda varios minutos.
+4. Crea en SQL Server las bases de Trabajo Social (sin los scripts de réplica) y de Banco de Sangre
+   (001 a 024), y da de alta en Trabajo Social a la paciente de prueba de Expediente.
+5. Levanta todo. La primera vez compila 9 imágenes y tarda varios minutos.
+
+## Paciente para el flujo completo
+
+Usa a **María López Hernández**, `pacienteUuid` **a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d**: Expediente
+la crea al arrancar y el script la da de alta en Trabajo Social con derechohabiencia vigente.
+Banco de Sangre arranca **sin unidades en inventario** (su compose no las carga): la solicitud se
+registra, pero quedará sin surtir.
 
 ## Entrar a Urgencias
 

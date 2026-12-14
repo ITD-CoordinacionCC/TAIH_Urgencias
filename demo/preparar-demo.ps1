@@ -2,12 +2,13 @@
 <#
 .SYNOPSIS
     Prepara y levanta la demo integrada: Urgencias + Seguridad, Trabajo Social, Imagenología, Farmacia,
-    Almacén y Quirófano en esta máquina. Se puede volver a ejecutar: lo que ya existe se respeta.
+    Almacén, Quirófano, Expediente y Banco de Sangre en esta máquina. Se puede volver a ejecutar: lo que ya existe se respeta.
 .DESCRIPTION
     1. Revisa requisitos (Docker, submódulos, .env de Urgencias).
     2. Genera demo/.env.demo con contraseñas aleatorias y la llave RS256 de la Seguridad local.
     3. Levanta Seguridad y da de alta roles, usuarios de prueba y las aplicaciones (urg-backend, qx-web).
-    4. Crea la base de Trabajo Social en SQL Server con los scripts de su equipo.
+    4. Crea en SQL Server las bases de Trabajo Social y Banco de Sangre con los scripts de sus equipos,
+       y da de alta en Trabajo Social a la paciente de prueba que siembra Expediente.
     5. Levanta todo.
     Nada de esto se sube a git: demo/.env.demo y demo/secretos/ están en .gitignore.
 .EXAMPLE
@@ -22,7 +23,7 @@ Write-Host "`n[1/5] Revisando requisitos..." -ForegroundColor Cyan
 docker info *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Docker no está corriendo. Abre Docker Desktop y espera a que diga "Engine running".' }
 
-$submodulos = 'seguridad', 'trabajo-social', 'imagenologia', 'farmacia', 'almacen', 'quirofano'
+$submodulos = 'seguridad', 'trabajo-social', 'imagenologia', 'farmacia', 'almacen', 'quirofano', 'expediente', 'banco-sangre'
 $faltan = $submodulos | Where-Object { -not (Get-ChildItem "modulos/$_" -ErrorAction SilentlyContinue) }
 if ($faltan) {
     throw "Faltan los submódulos: $($faltan -join ', '). Ejecuta:  git submodule update --init --recursive"
@@ -70,6 +71,8 @@ $porOmision = [ordered]@{
     DEMO_PASSWORD_RECEPCION       = { New-Secreto 12 }
     DEMO_PASSWORD_ENFERMERIA      = { New-Secreto 12 }
     DEMO_PASSWORD_MEDICO          = { New-Secreto 12 }
+    # Banco de Sangre (usuario de aplicación en su base BancoSangreDb)
+    BANCO_APP_PASSWORD            = { New-Secreto }
 }
 foreach ($clave in $porOmision.Keys) {
     if (-not $v.Contains($clave) -or [string]::IsNullOrWhiteSpace($v[$clave])) { $v[$clave] = & $porOmision[$clave] }
@@ -135,7 +138,7 @@ Register-Aplicacion 'urg-backend' 'Urgencias (servicio)' 'URG' 'URG_CLIENT_SECRE
 Register-Aplicacion 'qx-web' 'Quirófano (demo integrada)' 'QX' 'QX_SEGURIDAD_CLIENT_SECRET'
 
 # ------------------------------------------------------------------ 4. Base de Trabajo Social (SQL Server)
-Write-Host "[4/5] Preparando la base de Trabajo Social..." -ForegroundColor Cyan
+Write-Host "[4/5] Preparando las bases de Trabajo Social y Banco de Sangre (SQL Server)..." -ForegroundColor Cyan
 Invoke-Compose up -d sqlserver
 $sqlcmd = @('exec', 'urgencias-demo-sqlserver', '/opt/mssql-tools18/bin/sqlcmd', '-S', 'localhost', '-U', 'sa', '-P', 'Admin_TAIH_2026!', '-C', '-I', '-b')
 $limite = (Get-Date).AddMinutes(3)
@@ -168,6 +171,44 @@ if (Test-Path 'modulos/trabajo-social/db/replica-setup/replica/05-REPLICA-farmac
     Write-Host '  05-REPLICA-farmacia.sql (get_derechohabiencia_x_uuid)'
 }
 
+# Paciente de prueba que Expediente siembra al arrancar (María López Hernández). Se da de alta también en
+# Trabajo Social con derechohabiencia vigente, para que el flujo completo use el mismo pacienteUuid.
+$maria = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+docker @sqlcmd -d TAIH_TrabajoSocial -Q @"
+IF NOT EXISTS (SELECT 1 FROM dbo.paciente_paciente WHERE uuid_expediente = '$maria')
+    INSERT INTO dbo.paciente_paciente (id_paciente, uuid_expediente, nombre, curp, fecha_nacimiento, sexo)
+    VALUES (2990, '$maria', N'María López Hernández', 'LOHM900101MDGPRR01', '1990-01-01', 'F');
+IF NOT EXISTS (SELECT 1 FROM dbo.paciente_derechohabiencia d
+               JOIN dbo.paciente_paciente p ON p.id_paciente = d.id_paciente WHERE p.uuid_expediente = '$maria')
+    INSERT INTO dbo.paciente_derechohabiencia
+        (id_paciente, institucion, numero_afiliacion, estado, tipo, vigente_hasta, clinica_adscripcion)
+    SELECT id_paciente, 'ISSSTE', '29902990299', 'Vigente', 'TITULAR', '2027-12-31', 'UMF 01'
+    FROM dbo.paciente_paciente WHERE uuid_expediente = '$maria';
+"@ | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo dar de alta a la paciente de prueba en Trabajo Social.' }
+Write-Host "  Paciente de prueba María López Hernández ($maria) con derechohabiencia vigente."
+
+# Banco de Sangre: su esquema y migraciones 001 a 024 en la base BancoSangreDb (mismo SQL Server).
+$existeBanco = docker @sqlcmd -h -1 -W -Q "SET NOCOUNT ON; SELECT CASE WHEN DB_ID('BancoSangreDb') IS NULL THEN 0 ELSE 1 END"
+if ("$existeBanco".Trim() -eq '1') {
+    Write-Host "  La base BancoSangreDb ya existe."
+} else {
+    $scriptsBanco = Get-ChildItem 'modulos/banco-sangre/database/sql' -Filter '*.sql' | Sort-Object Name | ForEach-Object Name
+    foreach ($s in $scriptsBanco) {
+        docker @sqlcmd -i "/scripts-banco/$s" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Falló el script de Banco de Sangre $s" }
+        Write-Host "  Banco de Sangre: $s"
+    }
+}
+
+# Usuario de aplicación de Banco (miembro de BancoSangreApplicationRole, como pide su guía).
+$claveBanco = (Read-EnvDemo).BANCO_APP_PASSWORD
+docker @sqlcmd -Q "IF SUSER_ID('banco_app') IS NULL CREATE LOGIN banco_app WITH PASSWORD = '$claveBanco', CHECK_POLICY = OFF; ELSE ALTER LOGIN banco_app WITH PASSWORD = '$claveBanco', CHECK_POLICY = OFF;" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el login banco_app.' }
+docker @sqlcmd -d BancoSangreDb -Q "IF USER_ID('banco_app') IS NULL CREATE USER banco_app FOR LOGIN banco_app; ALTER ROLE BancoSangreApplicationRole ADD MEMBER banco_app;" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo dar permisos a banco_app en BancoSangreDb.' }
+Write-Host "  Usuario de aplicación banco_app listo."
+
 # ------------------------------------------------------------------ 5. Todo arriba
 Write-Host "[5/5] Levantando todos los módulos (la primera vez tarda varios minutos)..." -ForegroundColor Cyan
 Invoke-Compose up -d @construir
@@ -177,6 +218,7 @@ $puerto = '5111'
 $linea = Get-Content .env | Where-Object { $_ -match '^URGENCIAS_PUERTO=(\d+)' } | Select-Object -First 1
 if ($linea) { $puerto = ($linea -split '=')[1].Trim() }
 Write-Host "`nListo. Urgencias: http://localhost:$puerto" -ForegroundColor Green
+Write-Host "Paciente para el flujo completo: María López Hernández, pacienteUuid a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
 Write-Host "Para entrar, pide un token y pégalo en el login:"
 Write-Host "  pwsh demo/token.ps1 recepcion | enfermeria | medico"
 Write-Host "Estado de los contenedores:  pwsh demo/demo.ps1 ps"

@@ -22,3 +22,11 @@
 	path = modulos/quirofano
 	url = https://github.com/ITD-CoordinacionCC/TAIH_Quirofano.git
 	branch = develop
+[submodule "modulos/expediente"]
+	path = modulos/expediente
+	url = https://github.com/ITD-CoordinacionCC/TAIH_ExpedienteClinico.git
+	branch = features/expediente-clinico
+[submodule "modulos/banco-sangre"]
+	path = modulos/banco-sangre
+	url = https://github.com/ITD-CoordinacionCC/TAHI_BancoSangre.git
+	branch = feature/docker-api-banco-sangre

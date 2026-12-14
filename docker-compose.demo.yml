@@ -12,6 +12,8 @@
 #    - sin puertos hacia la máquina (todo se habla por la red interna de Docker),
 #      salvo Seguridad en 127.0.0.1:5089 para que el script obtenga tokens;
 #    - cada módulo valida tokens con la Seguridad local (http://seguridad:8080).
+#  Expediente usa nuestro Mongo (con su propia base) y Banco de Sangre comparte el SQL Server
+#  de Trabajo Social (con su propia base). Piso: pendiente de que su equipo agregue Dockerfile.
 #  Urgencias conserva TODO lo suyo: Mongo con 3 nodos, 3 réplicas de la API y nginx.
 #
 #  Secretos: demo/.env.demo y demo/secretos/ se generan en la máquina y están en .gitignore.
@@ -65,6 +67,23 @@ x-urgencias-demo: &urgencias-demo
     ModulosExternos__Modulos__Quirofano__TokenComoJson: "false"
     ModulosExternos__Modulos__Quirofano__TokenFijo: ""
 
+    ModulosExternos__Modulos__ExpedienteClinico__UsarHttp: "true"
+    ModulosExternos__Modulos__ExpedienteClinico__BaseUrl: http://expediente:5104
+    ModulosExternos__Modulos__ExpedienteClinico__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__ExpedienteClinico__ClientId: urg-backend
+    ModulosExternos__Modulos__ExpedienteClinico__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__ExpedienteClinico__TokenComoJson: "false"
+    ModulosExternos__Modulos__ExpedienteClinico__TokenFijo: ""
+
+    ModulosExternos__Modulos__BancoDeSangre__UsarHttp: "true"
+    ModulosExternos__Modulos__BancoDeSangre__BaseUrl: http://banco-sangre:5081
+    ModulosExternos__Modulos__BancoDeSangre__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__BancoDeSangre__ClientId: urg-backend
+    ModulosExternos__Modulos__BancoDeSangre__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__BancoDeSangre__TokenComoJson: "false"
+    ModulosExternos__Modulos__BancoDeSangre__Scope: ""
+    ModulosExternos__Modulos__BancoDeSangre__TokenFijo: ""
+
 services:
   # ---------------------------------------------------------------- Urgencias (lo nuestro)
   urgencias-api1:
@@ -110,6 +129,8 @@ services:
     volumes:
       # SPs de lectura (get_derechohabiencia_x_uuid) para la base única de la demo (sin réplica).
       - ./modulos/trabajo-social/db/replica-setup/replica:/scripts-replica:ro
+      # Esquema y migraciones 001 a 024 de Banco de Sangre: comparte este SQL Server (base BancoSangreDb).
+      - ./modulos/banco-sangre/database/sql:/scripts-banco:ro
     ports: !reset []
     networks: !override [urgencias-network]
     healthcheck:
@@ -251,6 +272,93 @@ services:
         condition: service_started
     ports: !reset []
     networks: !override [urgencias-network]
+
+  # ---------------------------------------------------------------- Expediente Clínico
+  # Usa NUESTRO Mongo (replica set rs0) con su propia base "hospital_expediente", en lugar de
+  # levantar otros 3 nodos de Mongo: misma topología que la suya y ~600 MB menos.
+  expediente:
+    build:
+      context: ./modulos/expediente
+      dockerfile: TAIH_ExpedienteClinico/Dockerfile
+    container_name: urgencias-demo-expediente
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development      # siembra la paciente de prueba (María López Hernández)
+      ASPNETCORE_URLS: http://0.0.0.0:5104
+      MONGO_CONNECTION_STRING: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0&authSource=admin
+      Seguridad__Url: http://seguridad:8080
+      Seguridad__RequireHttpsMetadata: "false"
+      Autenticacion__ModoPruebas: "false"
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    networks: [urgencias-network]
+
+  # ---------------------------------------------------------------- Banco de Sangre
+  # Su API solo acepta HTTP si la petición viene de la misma máquina (loopback) y solo consulta
+  # Seguridad por HTTPS o por loopback (así lo probó su equipo en local). Para respetarlo sin cambiar
+  # su código, un nginx comparte la red del contenedor y hace de "localhost":
+  #   - Urgencias -> banco-sangre:5081 (nginx) -> 127.0.0.1:5080 (API de Banco)
+  #   - API de Banco -> 127.0.0.1:5089 (nginx) -> seguridad:8080
+  banco-sangre:
+    build:
+      context: ./modulos/banco-sangre
+    container_name: urgencias-demo-banco-sangre
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5080
+      ConnectionStrings__BancoSangre: "Server=sqlserver,1433;Database=BancoSangreDb;User ID=banco_app;Password=${BANCO_APP_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      Integracion__Habilitada: "true"
+      Seguridad__Url: http://127.0.0.1:5089
+      Seguridad__PermitirHttpLaboratorio: "true"
+      Seguridad__Emisor: hospital-seguridad
+      Seguridad__Audiencia: hospital-api
+      Integracion__Servicios__urgencias__ClientId: urg-backend
+      Integracion__Servicios__urgencias__Modulo: urgencias
+      Integracion__Servicios__urgencias__ModuloSeg: URG
+      Integracion__Servicios__urgencias__ActorUid: 0b9c2f4e-6a1d-4e3b-9c7a-5d8e2f1a3b40
+      Integracion__Servicios__urgencias__Permisos__0: banco-sangre.lectura
+      Integracion__Servicios__urgencias__Permisos__1: banco-sangre.solicitudes
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    networks: [urgencias-network]
+
+  banco-sangre-proxy:
+    image: nginx:1.27-alpine
+    container_name: urgencias-demo-banco-sangre-proxy
+    restart: unless-stopped
+    network_mode: "service:banco-sangre"
+    configs:
+      - source: banco_sangre_nginx
+        target: /etc/nginx/conf.d/default.conf
+    depends_on:
+      - banco-sangre
+
+configs:
+  banco_sangre_nginx:
+    content: |
+      server {
+          listen 5081;
+          location / {
+              proxy_pass http://127.0.0.1:5080;
+              proxy_set_header Host localhost:5080;
+          }
+      }
+      server {
+          listen 127.0.0.1:5089;
+          location / {
+              resolver 127.0.0.11 valid=30s;
+              set $$seguridad http://seguridad:8080;
+              proxy_pass $$seguridad;
+              proxy_set_header Host seguridad:8080;
+          }
+      }
 
 secrets:
   # Llave privada RS256 de la Seguridad local (la genera preparar-demo.ps1; nunca se sube).
