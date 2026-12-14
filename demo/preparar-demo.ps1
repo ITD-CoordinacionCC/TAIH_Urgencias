@@ -83,7 +83,7 @@ Write-EnvDemo $v
 
 # ------------------------------------------------------------------ 3. Seguridad local
 Write-Host "[3/5] Levantando la Seguridad local..." -ForegroundColor Cyan
-$construir = if ($SinConstruir) { @() } else { @('--build') }
+[string[]]$construir = if ($SinConstruir) { @() } else { @('--build') }
 Invoke-Compose up -d @construir seguridad
 Wait-Url "$Script:UrlSeg/.well-known/openid-configuration" 240
 $token = Get-TokenAdmin
@@ -150,15 +150,24 @@ do {
 } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $limite)
 if ($LASTEXITCODE -ne 0) { throw 'SQL Server no arrancó a tiempo. Revisa: pwsh demo/demo.ps1 logs sqlserver' }
 
-if ("$existe".Trim() -eq '1') {
+$tsCompleto = docker @sqlcmd -h -1 -W -Q "SET NOCOUNT ON; SELECT CASE WHEN DB_ID('TAIH_TrabajoSocial') IS NOT NULL AND OBJECT_ID('TAIH_TrabajoSocial.dbo.ts_aviso_externo') IS NOT NULL THEN 1 ELSE 0 END" 2>$null
+if ("$tsCompleto".Trim() -eq '1') {
     Write-Host "  La base TAIH_TrabajoSocial ya existe."
 } else {
+    if ("$existe".Trim() -ne '1') {
+        docker @sqlcmd -i "/scripts/init.sql" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Falló el script de Trabajo Social init.sql" }
+        Write-Host "  init.sql"
+    }
+    # Columnas de RRHH (00-rh-esquema.sql) requeridas por 11-PRIMARY-personal-prueba.sql.
+    docker @sqlcmd -d TAIH_TrabajoSocial -Q "IF COL_LENGTH('dbo.rh_empleado', 'especialidad') IS NULL ALTER TABLE dbo.rh_empleado ADD especialidad VARCHAR(100) NULL; IF COL_LENGTH('dbo.rh_empleado', 'cedula_profesional') IS NULL ALTER TABLE dbo.rh_empleado ADD cedula_profesional VARCHAR(30) NULL;" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudieron agregar las columnas de RRHH en dbo.rh_empleado.' }
     # Scripts del equipo de Trabajo Social para la PRIMARIA, sin los de replicación (01-servername,
     # 02-distribution, 03-publication, 04-subscription): en la demo no hay réplica.
-    $scripts = @('init.sql') + (Get-ChildItem 'modulos/trabajo-social/db/replica-setup/primary' -Filter '*-PRIMARY-*.sql' |
-        Sort-Object { [int]($_.Name -replace '^(\d+).*', '$1') }, Name | ForEach-Object Name)
+    $scripts = Get-ChildItem 'modulos/trabajo-social/db/replica-setup/primary' -Filter '*-PRIMARY-*.sql' |
+        Sort-Object { [int]($_.Name -replace '^(\d+).*', '$1') }, Name | ForEach-Object Name
     foreach ($s in $scripts) {
-        docker @sqlcmd -i "/scripts/$s" | Out-Null
+        docker @sqlcmd -d TAIH_TrabajoSocial -i "/scripts/$s" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Falló el script de Trabajo Social $s" }
         Write-Host "  $s"
     }
@@ -212,6 +221,11 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo dar permisos a banco_app en BancoSa
 Write-Host "  Usuario de aplicación banco_app listo."
 
 # ------------------------------------------------------------------ 5. Todo arriba
+if (-not (Test-Path 'modulos/quirofano/publish/Quirofano.Api/Quirofano.Api.dll')) {
+    Write-Host "[5/5] Publicando Quirófano.Api (su Dockerfile copia publish/Quirofano.Api)..." -ForegroundColor Cyan
+    dotnet publish modulos/quirofano/Quirofano.Api -c Release -o modulos/quirofano/publish/Quirofano.Api
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar modulos/quirofano/Quirofano.Api.' }
+}
 Write-Host "[5/5] Levantando todos los módulos (la primera vez tarda varios minutos)..." -ForegroundColor Cyan
 Invoke-Compose up -d @construir
 

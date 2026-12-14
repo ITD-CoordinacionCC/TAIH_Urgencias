@@ -178,6 +178,7 @@ services:
       file: ./modulos/imagenologia/compose.yaml
       service: api
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__HspImagenologia: "Host=imagenologia-db;Port=5432;Database=hsp_imagenologia;Username=postgres;Password=${POSTGRES_PASSWORD}"
       Seguridad__Url: http://seguridad:8080
       Seguridad__AutenticacionHabilitada: "true"
@@ -318,6 +319,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:5080
+      Persistencia__OperadorDemoUid: 0b9c2f4e-6a1d-4e3b-9c7a-5d8e2f1a3b40
       ConnectionStrings__BancoSangre: "Server=sqlserver,1433;Database=BancoSangreDb;User ID=banco_app;Password=${BANCO_APP_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       Integracion__Habilitada: "true"
       Seguridad__Url: http://127.0.0.1:5089
