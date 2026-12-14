@@ -30,3 +30,7 @@
 	path = modulos/banco-sangre
 	url = https://github.com/ITD-CoordinacionCC/TAHI_BancoSangre.git
 	branch = feature/docker-api-banco-sangre
+[submodule "modulos/piso"]
+	path = modulos/piso
+	url = https://github.com/ITD-CoordinacionCC/TAIH_PisoHospitalario.git
+	branch = develop

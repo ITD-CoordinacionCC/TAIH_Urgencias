@@ -13,7 +13,7 @@
 #      salvo Seguridad en 127.0.0.1:5089 para que el script obtenga tokens;
 #    - cada módulo valida tokens con la Seguridad local (http://seguridad:8080).
 #  Expediente usa nuestro Mongo (con su propia base) y Banco de Sangre comparte el SQL Server
-#  de Trabajo Social (con su propia base). Piso: pendiente de que su equipo agregue Dockerfile.
+#  de Trabajo Social con Piso (cada uno con su propia base).
 #  Urgencias conserva TODO lo suyo: Mongo con 3 nodos, 3 réplicas de la API y nginx.
 #
 #  Secretos: demo/.env.demo y demo/secretos/ se generan en la máquina y están en .gitignore.
@@ -83,6 +83,14 @@ x-urgencias-demo: &urgencias-demo
     ModulosExternos__Modulos__BancoDeSangre__TokenComoJson: "false"
     ModulosExternos__Modulos__BancoDeSangre__Scope: ""
     ModulosExternos__Modulos__BancoDeSangre__TokenFijo: ""
+
+    ModulosExternos__Modulos__PisoHospitalario__UsarHttp: "true"
+    ModulosExternos__Modulos__PisoHospitalario__BaseUrl: http://piso:5106
+    ModulosExternos__Modulos__PisoHospitalario__TokenUrl: http://seguridad:8080/connect/token
+    ModulosExternos__Modulos__PisoHospitalario__ClientId: urg-backend
+    ModulosExternos__Modulos__PisoHospitalario__ClientSecret: ${URG_CLIENT_SECRET}
+    ModulosExternos__Modulos__PisoHospitalario__TokenComoJson: "false"
+    ModulosExternos__Modulos__PisoHospitalario__TokenFijo: ""
 
 services:
   # ---------------------------------------------------------------- Urgencias (lo nuestro)
@@ -339,6 +347,30 @@ services:
         target: /etc/nginx/conf.d/default.conf
     depends_on:
       - banco-sangre
+
+  # ---------------------------------------------------------------- Piso Hospitalario
+  # Su API aplica sus migraciones y carga las camas de prueba (201-A a 206-B) al arrancar.
+  # Usa el SQL Server compartido, con su propia base hospital_piso (igual que su compose, con sa).
+  piso:
+    extends:
+      file: ./modulos/piso/docker-compose.yml
+      service: api
+    container_name: urgencias-demo-piso
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Principal: "Server=sqlserver,1433;Database=hospital_piso;User Id=sa;Password=Admin_TAIH_2026!;TrustServerCertificate=True"
+      ConnectionStrings__Lectura: "Server=sqlserver,1433;Database=hospital_piso;User Id=sa;Password=Admin_TAIH_2026!;TrustServerCertificate=True"
+      Autenticacion__Habilitada: "true"
+      Autenticacion__UrlJwks: http://seguridad:8080/.well-known/jwks.json
+      Modulos__Seguridad__UrlBase: http://seguridad:8080
+    depends_on: !override
+      sqlserver:
+        condition: service_healthy
+      seguridad:
+        condition: service_started
+    ports: !reset []
+    extra_hosts: !reset []
+    networks: [urgencias-network]
 
 configs:
   banco_sangre_nginx:

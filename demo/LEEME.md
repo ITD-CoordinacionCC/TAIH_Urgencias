@@ -2,11 +2,8 @@
 
 El profesor pidió que cada equipo levante en su propio proyecto los módulos de los que depende.
 Con esta carpeta, **un solo script** levanta Urgencias junto con Seguridad, Trabajo Social,
-Imagenología, Farmacia, Almacén, Quirófano, Expediente y Banco de Sangre en la misma máquina, sin
-túneles ni IPs de otros equipos.
-
-> Pendiente: **Piso** (su repo aún no tiene Dockerfile). Mientras, Urgencias usa con Piso lo que
-> diga el `.env` (simulador o su túnel).
+Imagenología, Farmacia, Almacén, Quirófano, Expediente, Banco de Sangre y Piso en la misma máquina,
+sin túneles ni IPs de otros equipos.
 
 | Módulo | Rama / versión | Base de datos en la demo |
 |---|---|---|
@@ -18,6 +15,7 @@ túneles ni IPs de otros equipos.
 | Quirófano | `develop` | PostgreSQL propio |
 | Expediente | `features/expediente-clinico` | Nuestro Mongo (replica set), base `hospital_expediente` |
 | Banco de Sangre | `feature/docker-api-banco-sangre` (código de `2a3827c` + Dockerfile) | SQL Server compartido (base `BancoSangreDb`) |
+| Piso | `develop` | SQL Server compartido (base `hospital_piso`; la crea su API con camas 201-A a 206-B) |
 
 ## Cómo está armado
 
@@ -58,7 +56,7 @@ El script (se puede volver a ejecutar sin problema):
    de servicio (`urg-backend` para nosotros y `qx-web`, que Quirófano necesita para arrancar).
 4. Crea en SQL Server las bases de Trabajo Social (sin los scripts de réplica) y de Banco de Sangre
    (001 a 024), y da de alta en Trabajo Social a la paciente de prueba de Expediente.
-5. Levanta todo. La primera vez compila 9 imágenes y tarda varios minutos.
+5. Levanta todo. La primera vez compila 10 imágenes y tarda varios minutos.
 
 ## Paciente para el flujo completo
 

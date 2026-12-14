@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Prepara y levanta la demo integrada: Urgencias + Seguridad, Trabajo Social, Imagenología, Farmacia,
-    Almacén, Quirófano, Expediente y Banco de Sangre en esta máquina. Se puede volver a ejecutar: lo que ya existe se respeta.
+    Almacén, Quirófano, Expediente, Banco de Sangre y Piso en esta máquina. Se puede volver a ejecutar: lo que ya existe se respeta.
 .DESCRIPTION
     1. Revisa requisitos (Docker, submódulos, .env de Urgencias).
     2. Genera demo/.env.demo con contraseñas aleatorias y la llave RS256 de la Seguridad local.
@@ -23,7 +23,7 @@ Write-Host "`n[1/5] Revisando requisitos..." -ForegroundColor Cyan
 docker info *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Docker no está corriendo. Abre Docker Desktop y espera a que diga "Engine running".' }
 
-$submodulos = 'seguridad', 'trabajo-social', 'imagenologia', 'farmacia', 'almacen', 'quirofano', 'expediente', 'banco-sangre'
+$submodulos = 'seguridad', 'trabajo-social', 'imagenologia', 'farmacia', 'almacen', 'quirofano', 'expediente', 'banco-sangre', 'piso'
 $faltan = $submodulos | Where-Object { -not (Get-ChildItem "modulos/$_" -ErrorAction SilentlyContinue) }
 if ($faltan) {
     throw "Faltan los submódulos: $($faltan -join ', '). Ejecuta:  git submodule update --init --recursive"
@@ -73,6 +73,8 @@ $porOmision = [ordered]@{
     DEMO_PASSWORD_MEDICO          = { New-Secreto 12 }
     # Banco de Sangre (usuario de aplicación en su base BancoSangreDb)
     BANCO_APP_PASSWORD            = { New-Secreto }
+    # Piso: su compose la exige aunque en la demo usa el SQL Server compartido.
+    PISO_SQL_PASSWORD             = { 'Admin_TAIH_2026!' }
 }
 foreach ($clave in $porOmision.Keys) {
     if (-not $v.Contains($clave) -or [string]::IsNullOrWhiteSpace($v[$clave])) { $v[$clave] = & $porOmision[$clave] }
