@@ -75,6 +75,9 @@ public sealed class IngresoUrgencias
     /// <summary>Egreso (CU26) y estado del envío del reporte a Expediente (CU29). Null mientras siga activo.</summary>
     public EgresoUrgencias? Egreso { get; set; }
 
+    /// <summary>Traslado solicitado a Piso Hospitalario o Quirófano (excluyentes y único por ingreso).</summary>
+    public SolicitudTrasladoUrgencias? TrasladoSolicitado { get; set; }
+
     /// <summary>Maniobras de estabilización (CU14).</summary>
     public List<RegistroManiobraEstabilizacion> Maniobras { get; init; } = [];
 

@@ -327,4 +327,69 @@ public sealed class EnviarSolicitudPisoHandlerTests
         Assert.False(resultado.Exito);
         Assert.Equal("PISO_NO_DISPONIBLE", resultado.CodigoError);
     }
+
+    [Fact]
+    public async Task Handle_ExitoOPendiente_GuardaTrasladoSolicitadoYBloqueaSegundoEnvioAPiso()
+    {
+        var ingreso = CrearIngreso("URG-20261210-50000030");
+        ConIngreso(ingreso);
+        _piso.EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>())
+            .Returns(new AcuseSolicitudIngresoPiso("PH-RC-2026-000099", "SOLICITADA", null));
+
+        var primero = await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+        var segundo = await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+
+        Assert.True(primero.Exito);
+        Assert.NotNull(ingreso.TrasladoSolicitado);
+        Assert.Equal(DepartamentoExterno.PisoHospitalario, ingreso.TrasladoSolicitado!.Destino);
+        Assert.Equal("PH-RC-2026-000099", ingreso.TrasladoSolicitado.FolioSolicitudExterna);
+        Assert.False(ingreso.TrasladoSolicitado.Pendiente);
+        await _repo.Received(1).ActualizarAsync(ingreso, Arg.Any<CancellationToken>());
+
+        Assert.False(segundo.Exito);
+        Assert.Equal("TRASLADO_YA_SOLICITADO", segundo.CodigoError);
+        Assert.Contains("PH-RC-2026-000099", segundo.MensajeError);
+        await _piso.Received(1).EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("QX-SOL-2026-000077", false, "QX-SOL-2026-000077")]
+    [InlineData(null, true, "pendiente de envío")]
+    public async Task Handle_YaEnviadoAQuirofano_BloqueaEnvioAPiso(string? folioQx, bool pendiente, string textoEsperado)
+    {
+        var ingreso = CrearIngreso("URG-20261210-50000031");
+        ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+        {
+            Destino = DepartamentoExterno.Quirofano,
+            ClaveOrigen = Guid.NewGuid(),
+            FolioSolicitudExterna = folioQx,
+            Estado = pendiente ? "PENDIENTE_ENVIO" : "SOLICITADA",
+            Pendiente = pendiente
+        };
+        ConIngreso(ingreso);
+
+        var resultado = await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("TRASLADO_YA_SOLICITADO", resultado.CodigoError);
+        Assert.Contains("Quirófano", resultado.MensajeError);
+        Assert.Contains(textoEsperado, resultado.MensajeError);
+        await _piso.DidNotReceive().EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_PisoRechazaCon4xx_NoBloqueaReintento()
+    {
+        var ingreso = CrearIngreso("URG-20261210-50000032");
+        ConIngreso(ingreso);
+        _piso.EnviarSolicitudIngresoAsync(Arg.Any<SolicitudIngresoPiso>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("Datos inválidos", null, HttpStatusCode.BadRequest));
+
+        var resultado = await CrearHandler().Handle(CrearComando(ingreso.Folio), CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("PISO_RECHAZO_SOLICITUD", resultado.CodigoError);
+        Assert.Null(ingreso.TrasladoSolicitado);
+        await _repo.DidNotReceive().ActualizarAsync(Arg.Any<IngresoUrgencias>(), Arg.Any<CancellationToken>());
+    }
 }

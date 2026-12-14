@@ -158,7 +158,7 @@ public sealed class TrasladoController : ControllerBase
         return codigo switch
         {
             "FOLIO_NO_ENCONTRADO" or "SOLICITUD_QUIROFANO_NO_ENCONTRADA" or "SOLICITUD_PISO_NO_ENCONTRADA" => NotFound(error),
-            "INGRESO_NO_ACTIVO" => Conflict(error),
+            "INGRESO_NO_ACTIVO" or "TRASLADO_YA_SOLICITADO" => Conflict(error),
             "QUIROFANO_NO_DISPONIBLE" or "PISO_NO_DISPONIBLE" => StatusCode(StatusCodes.Status503ServiceUnavailable, error),
             _ => UnprocessableEntity(error)
         };

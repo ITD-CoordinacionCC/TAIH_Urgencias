@@ -67,6 +67,7 @@ public sealed class TrasladoControllerTests
     [Theory]
     [InlineData("FOLIO_NO_ENCONTRADO", StatusCodes.Status404NotFound)]
     [InlineData("INGRESO_NO_ACTIVO", StatusCodes.Status409Conflict)]
+    [InlineData("TRASLADO_YA_SOLICITADO", StatusCodes.Status409Conflict)]
     [InlineData("QUIROFANO_RECHAZO_SOLICITUD", StatusCodes.Status422UnprocessableEntity)]
     [InlineData("MEDICO_SIN_IDENTIFICADOR", StatusCodes.Status422UnprocessableEntity)]
     public async Task EnviarSolicitudCirugia_Fallo_MapeaCodigoAHttp(string codigo, int esperado)
@@ -141,6 +142,7 @@ public sealed class TrasladoControllerTests
     [Theory]
     [InlineData("FOLIO_NO_ENCONTRADO", StatusCodes.Status404NotFound)]
     [InlineData("INGRESO_NO_ACTIVO", StatusCodes.Status409Conflict)]
+    [InlineData("TRASLADO_YA_SOLICITADO", StatusCodes.Status409Conflict)]
     [InlineData("SIN_DIAGNOSTICO", StatusCodes.Status422UnprocessableEntity)]
     [InlineData("PISO_RECHAZO_SOLICITUD", StatusCodes.Status422UnprocessableEntity)]
     public async Task EnviarSolicitudPiso_Fallo_MapeaCodigoAHttp(string codigo, int esperado)

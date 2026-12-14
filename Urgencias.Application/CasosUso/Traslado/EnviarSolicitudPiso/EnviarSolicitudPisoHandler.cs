@@ -50,6 +50,18 @@ public sealed class EnviarSolicitudPisoHandler
                 "No es posible enviar a piso un ingreso ya egresado.");
         }
 
+        if (ingreso.TrasladoSolicitado is { } trasladoPrevio)
+        {
+            var referencia = trasladoPrevio.FolioSolicitudExterna is { } folioPrevio
+                ? $" ({folioPrevio})"
+                : " (pendiente de envío)";
+            var mensaje = trasladoPrevio.Destino == DepartamentoExterno.PisoHospitalario
+                ? $"Este ingreso ya tiene una solicitud a Piso Hospitalario{referencia}. No se puede enviar dos veces a piso."
+                : $"Este ingreso ya fue enviado a Quirófano{referencia}. No se puede enviar a piso.";
+
+            return Resultado<EnviarSolicitudPisoResponse>.Fallo("TRASLADO_YA_SOLICITADO", mensaje);
+        }
+
         if (_usuarioActual.PersonalUuid is not { } medicoUuid || medicoUuid == Guid.Empty)
         {
             return Resultado<EnviarSolicitudPisoResponse>.Fallo(
@@ -82,6 +94,16 @@ public sealed class EnviarSolicitudPisoHandler
         {
             var acuse = await _pisoCliente.EnviarSolicitudIngresoAsync(solicitud, cancellationToken);
 
+            ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.PisoHospitalario,
+                ClaveOrigen = solicitud.ClaveOrigen,
+                FolioSolicitudExterna = acuse.FolioSolicitud,
+                Estado = acuse.Estado,
+                Pendiente = false
+            };
+            await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
+
             return Resultado<EnviarSolicitudPisoResponse>.Ok(new EnviarSolicitudPisoResponse(
                 ingreso.Folio, solicitud.ClaveOrigen, acuse.FolioSolicitud, acuse.Estado, Pendiente: false));
         }
@@ -95,6 +117,16 @@ public sealed class EnviarSolicitudPisoHandler
                                    ex is HttpRequestException or TimeoutException or TaskCanceledException)
         {
             // CONTRATO-HOSPITAL: si no responde en 5 s, el pedido queda PENDIENTE y el caso de uso sigue.
+            ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.PisoHospitalario,
+                ClaveOrigen = solicitud.ClaveOrigen,
+                FolioSolicitudExterna = null,
+                Estado = EstadoPendienteEnvio,
+                Pendiente = true
+            };
+            await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
+
             return Resultado<EnviarSolicitudPisoResponse>.Ok(new EnviarSolicitudPisoResponse(
                 ingreso.Folio, solicitud.ClaveOrigen, null, EstadoPendienteEnvio, Pendiente: true));
         }

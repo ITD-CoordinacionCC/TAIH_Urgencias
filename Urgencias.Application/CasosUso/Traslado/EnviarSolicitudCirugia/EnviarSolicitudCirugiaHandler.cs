@@ -5,6 +5,8 @@ using Urgencias.Application.Comun.Seguridad;
 using Urgencias.Application.ModulosExternos;
 using Urgencias.Application.ModulosExternos.Contratos;
 using Urgencias.Application.Repositorios;
+using Urgencias.Domain.Entidades;
+using Urgencias.Domain.Enums;
 
 namespace Urgencias.Application.CasosUso.Traslado.EnviarSolicitudCirugia;
 
@@ -48,6 +50,18 @@ public sealed class EnviarSolicitudCirugiaHandler
                 "No es posible solicitar cirugía para un ingreso ya egresado.");
         }
 
+        if (ingreso.TrasladoSolicitado is { } trasladoPrevio)
+        {
+            var referencia = trasladoPrevio.FolioSolicitudExterna is { } folioPrevio
+                ? $" ({folioPrevio})"
+                : " (pendiente de envío)";
+            var mensaje = trasladoPrevio.Destino == DepartamentoExterno.Quirofano
+                ? $"Este ingreso ya tiene una solicitud a Quirófano{referencia}. No se puede enviar dos veces a quirófano."
+                : $"Este ingreso ya fue enviado a Piso Hospitalario{referencia}. No se puede enviar a quirófano.";
+
+            return Resultado<EnviarSolicitudCirugiaResponse>.Fallo("TRASLADO_YA_SOLICITADO", mensaje);
+        }
+
         if (_usuarioActual.PersonalUuid is not { } medicoUuid || medicoUuid == Guid.Empty)
         {
             return Resultado<EnviarSolicitudCirugiaResponse>.Fallo(
@@ -75,6 +89,16 @@ public sealed class EnviarSolicitudCirugiaHandler
         {
             var acuse = await _quirofanoCliente.EnviarSolicitudCirugiaAsync(solicitud, cancellationToken);
 
+            ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.Quirofano,
+                ClaveOrigen = solicitud.ClaveOrigen,
+                FolioSolicitudExterna = acuse.FolioSolicitud,
+                Estado = acuse.Estado,
+                Pendiente = false
+            };
+            await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
+
             return Resultado<EnviarSolicitudCirugiaResponse>.Ok(new EnviarSolicitudCirugiaResponse(
                 ingreso.Folio,
                 solicitud.ClaveOrigen,
@@ -93,6 +117,16 @@ public sealed class EnviarSolicitudCirugiaHandler
         catch (Exception ex) when (EsFalloTransitorio(ex, cancellationToken))
         {
             // CONTRATO-HOSPITAL: si no responde en 5 s, el pedido queda PENDIENTE y el caso de uso sigue.
+            ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.Quirofano,
+                ClaveOrigen = solicitud.ClaveOrigen,
+                FolioSolicitudExterna = null,
+                Estado = EstadoPendienteEnvio,
+                Pendiente = true
+            };
+            await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
+
             return Resultado<EnviarSolicitudCirugiaResponse>.Ok(new EnviarSolicitudCirugiaResponse(
                 ingreso.Folio,
                 solicitud.ClaveOrigen,
