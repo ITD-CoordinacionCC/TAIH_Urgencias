@@ -194,7 +194,10 @@ public sealed class ActualizarEstadoSolicitudesHandlerTests
 
     [Theory]
     [InlineData(CodigosBancoSangre.EstadoPendienteEnvio, EstadoSolicitud.Pendiente)]
-    [InlineData(CodigosBancoSangre.EstadoRecibida, EstadoSolicitud.Aceptada)]
+    [InlineData(CodigosBancoSangre.EstadoRecibida, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosBancoSangre.EstadoEnRevision, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosBancoSangre.EstadoRequiereCorreccion, EstadoSolicitud.Pendiente)]
+    [InlineData(CodigosBancoSangre.EstadoEnAtencion, EstadoSolicitud.Aceptada)]
     [InlineData(CodigosBancoSangre.EstadoEntregada, EstadoSolicitud.Atendida)]
     [InlineData(CodigosBancoSangre.EstadoRechazada, EstadoSolicitud.Rechazada)]
     [InlineData(CodigosBancoSangre.EstadoCancelada, EstadoSolicitud.Rechazada)]
@@ -209,14 +212,57 @@ public sealed class ActualizarEstadoSolicitudesHandlerTests
     [InlineData(CodigosFarmacia.EstadoEnValidacion, EstadoSolicitud.Pendiente)]
     [InlineData(CodigosFarmacia.EstadoPendienteEnvio, EstadoSolicitud.Pendiente)]
     [InlineData(CodigosFarmacia.EstadoEntregada, EstadoSolicitud.Atendida)]
-    [InlineData(CodigosFarmacia.EstadoListaParaRecoger, EstadoSolicitud.Atendida)]
+    [InlineData(CodigosFarmacia.EstadoListaParaRecoger, EstadoSolicitud.Pendiente)]
     [InlineData(CodigosFarmacia.EstadoRechazada, EstadoSolicitud.Rechazada)]
     [InlineData(CodigosFarmacia.EstadoCancelada, EstadoSolicitud.Rechazada)]
     [InlineData(CodigosFarmacia.EstadoVencida, EstadoSolicitud.Rechazada)]
-    [InlineData(CodigosFarmacia.EstadoParcialConVale, EstadoSolicitud.Aceptada)]
+    [InlineData(CodigosFarmacia.EstadoParcialConVale, EstadoSolicitud.Pendiente)]
     [InlineData("entregada", EstadoSolicitud.Atendida)]
     public void CodigosFarmacia_AEstadoGenerico(string estadoFarmacia, EstadoSolicitud esperado)
     {
         Assert.Equal(esperado, CodigosFarmacia.AEstadoGenerico(estadoFarmacia));
+    }
+
+    [Theory]
+    [InlineData(DepartamentoExterno.PisoHospitalario, "PH-RC-1", "SOLICITADA", false, "Traslado a Piso Hospitalario", EstadoSolicitud.Pendiente)]
+    [InlineData(DepartamentoExterno.PisoHospitalario, "PH-RC-2", "ASIGNADA", false, "Traslado a Piso Hospitalario", EstadoSolicitud.Aceptada)]
+    [InlineData(DepartamentoExterno.PisoHospitalario, "PH-RC-3", "INGRESADO", false, "Traslado a Piso Hospitalario", EstadoSolicitud.Atendida)]
+    [InlineData(DepartamentoExterno.Quirofano, "QX-SOL-1", "PROGRAMADA", false, "Solicitud de cirugía en Quirófano", EstadoSolicitud.Aceptada)]
+    [InlineData(DepartamentoExterno.Quirofano, "QX-SOL-2", "CANCELADA", false, "Solicitud de cirugía en Quirófano", EstadoSolicitud.Rechazada)]
+    [InlineData(DepartamentoExterno.Quirofano, null, "PENDIENTE_ENVIO", true, "Solicitud de cirugía en Quirófano", EstadoSolicitud.Pendiente)]
+    public async Task Handle_ConTrasladoSolicitado_LoIncluyeEnLasFilas(
+        DepartamentoExterno destino,
+        string? folioExterno,
+        string estadoModulo,
+        bool pendiente,
+        string descripcionEsperada,
+        EstadoSolicitud estadoEsperado)
+    {
+        var ingreso = new IngresoUrgencias
+        {
+            Folio = "URG-20261214-TRAS1",
+            TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = destino,
+                ClaveOrigen = Guid.NewGuid(),
+                FolioSolicitudExterna = folioExterno,
+                Estado = estadoModulo,
+                Pendiente = pendiente
+            }
+        };
+        _ingresos.ObtenerPorFolioAsync(ingreso.Folio, Arg.Any<CancellationToken>()).Returns(ingreso);
+        _requisiciones.ListarPorFolioIngresoAsync(ingreso.Folio, Arg.Any<CancellationToken>()).Returns([]);
+
+        var resultado = await CrearHandler().Handle(
+            new ActualizarEstadoSolicitudesCommand(ingreso.Folio), CancellationToken.None);
+
+        Assert.True(resultado.Exito);
+        var fila = Assert.Single(resultado.Valor!.Solicitudes);
+        Assert.Equal(destino, fila.Modulo);
+        Assert.Equal(descripcionEsperada, fila.Descripcion);
+        Assert.Equal(folioExterno, fila.FolioExterno);
+        Assert.Equal(estadoEsperado, fila.EstadoGeneral);
+        Assert.Equal(pendiente, fila.PendienteEnvio);
+        Assert.Equal(!pendiente, fila.Actualizada);
     }
 }

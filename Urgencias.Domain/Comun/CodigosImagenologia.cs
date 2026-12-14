@@ -39,13 +39,14 @@ public static class CodigosImagenologia
 
     /// <summary>
     /// Estado genérico para CU23 (consultar estado de todas las solicitudes):
-    /// INFORMADA = atendida; CANCELADA o RECHAZADA = rechazada; PENDIENTE_ENVIO = pendiente; lo demás = aceptada.
+    /// INFORMADA = atendida; CANCELADA o RECHAZADA = rechazada;
+    /// SOLICITADA o PENDIENTE_ENVIO = pendiente; PROGRAMADA/EN_SALA/REALIZADA = aceptada.
     /// </summary>
     public static EstadoSolicitud AEstadoGenerico(string? estado) => estado?.ToUpperInvariant() switch
     {
         EstadoInformada => EstadoSolicitud.Atendida,
         EstadoCancelada or EstadoRechazada => EstadoSolicitud.Rechazada,
-        EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
+        EstadoSolicitada or EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
         _ => EstadoSolicitud.Aceptada
     };
 }

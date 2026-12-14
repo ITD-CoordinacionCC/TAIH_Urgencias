@@ -85,6 +85,7 @@ public sealed class EgresoController : ControllerBase
         {
             "FOLIO_NO_ENCONTRADO" => NotFound(error),
             "INGRESO_NO_ACTIVO" or "VALORACION_NO_INICIADA" or "DIAGNOSTICO_REQUERIDO"
+                or "TRASLADO_NO_SOLICITADO" or "DESTINO_TRASLADO_NO_COINCIDE"
                 or "INGRESO_NO_EGRESADO" or "REPORTE_YA_ENVIADO" => Conflict(error),
             _ => UnprocessableEntity(error)
         };

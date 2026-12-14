@@ -64,7 +64,7 @@ public sealed class ReglasComunesRamasTests
 
     [Theory]
     [InlineData("ENTREGADA", EstadoSolicitud.Atendida)]
-    [InlineData("lista_para_recoger", EstadoSolicitud.Atendida)]
+    [InlineData("lista_para_recoger", EstadoSolicitud.Pendiente)]
     [InlineData("RECHAZADA", EstadoSolicitud.Rechazada)]
     [InlineData("cancelada", EstadoSolicitud.Rechazada)]
     [InlineData("VENCIDA", EstadoSolicitud.Rechazada)]
@@ -73,7 +73,7 @@ public sealed class ReglasComunesRamasTests
     [InlineData("PENDIENTE_ENVIO", EstadoSolicitud.Pendiente)]
     [InlineData("", EstadoSolicitud.Pendiente)]
     [InlineData(null, EstadoSolicitud.Pendiente)]
-    [InlineData("PARCIAL_CON_VALE", EstadoSolicitud.Aceptada)]
+    [InlineData("PARCIAL_CON_VALE", EstadoSolicitud.Pendiente)]
     [InlineData("OTRO_ESTADO", EstadoSolicitud.Aceptada)]
     public void Farmacia_AEstadoGenerico(string? estado, EstadoSolicitud esperado)
     {

@@ -447,6 +447,18 @@ public sealed partial class VistasFrontRenderTests : IClassFixture<VistasFrontRe
         Assert.Contains("No existe el folio solicitado.", html);
     }
 
+    [Fact]
+    public async Task Solicitudes_GetConFolioEnUrl_CargaAutomaticamente()
+    {
+        var client = await ClienteConSesion(RolesUrgencias.Medico);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Atencion/Solicitudes?folio=URG-SOL-VARIAS"));
+
+        Assert.Contains("Banco de Sangre", html);
+        Assert.Contains("Imagenología", html);
+        Assert.Contains("Farmacia", html);
+    }
+
     // ------------------------------------------------------------------
     // Estado en Quirófano y en Piso
     // ------------------------------------------------------------------

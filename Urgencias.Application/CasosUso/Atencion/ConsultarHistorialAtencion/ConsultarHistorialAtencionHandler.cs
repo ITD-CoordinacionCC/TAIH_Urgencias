@@ -20,6 +20,8 @@ public sealed class ConsultarHistorialAtencionHandler
     public const string EventoManiobra = "MANIOBRA";
     public const string EventoProcedimiento = "PROCEDIMIENTO";
     public const string EventoSangre = "SANGRE";
+    public const string EventoMedicamento = "MEDICAMENTO";
+    public const string EventoTraslado = "TRASLADO";
     public const string EventoEgreso = "EGRESO";
 
     private readonly IIngresoUrgenciasRepositorio _ingresoRepositorio;
@@ -120,6 +122,27 @@ public sealed class ConsultarHistorialAtencionHandler
             (s.FolioBancoSangre is null ? null : $" · {s.FolioBancoSangre}"),
             s.SolicitadoPor)));
 
+        eventos.AddRange(ingreso.AdministracionesMedicamento.Select(a => new EventoHistorialDto(
+            a.HoraAdministracionUtc,
+            EventoMedicamento,
+            $"Medicamento: {a.Medicamento}",
+            DescribirAdministracion(a),
+            a.RegistradoPor)));
+
+        if (ingreso.TrasladoSolicitado is { } tr)
+        {
+            var titulo = tr.Destino == DepartamentoExterno.PisoHospitalario
+                ? "Traslado a Piso Hospitalario"
+                : "Solicitud de cirugía a Quirófano";
+            var folioExterno = tr.FolioSolicitudExterna is null ? null : $" · {tr.FolioSolicitudExterna}";
+            eventos.Add(new EventoHistorialDto(
+                tr.FechaSolicitudUtc,
+                EventoTraslado,
+                titulo,
+                $"{tr.Estado}{folioExterno}",
+                tr.SolicitadoPor));
+        }
+
         if (ingreso.Egreso is { } eg)
         {
             var detalle = eg.Defuncion is { } d
@@ -141,5 +164,13 @@ public sealed class ConsultarHistorialAtencionHandler
         return string.Create(
             CultureInfo.InvariantCulture,
             $"TA {s.PresionSistolicaMmHg}/{s.PresionDiastolicaMmHg} · FC {s.FrecuenciaCardiacaLpm} · FR {s.FrecuenciaRespiratoriaRpm} · T {s.TemperaturaCelsius:0.0} °C · SpO2 {s.SaturacionOxigenoPorcentaje}% · Glasgow {s.EscalaGlasgow} · EVA {s.EscalaDolorEva}{glucosa}");
+    }
+
+    private static string DescribirAdministracion(RegistroAdministracionMedicamento a)
+    {
+        var dosis = a.Dosis.ToString("0.##", CultureInfo.InvariantCulture);
+        var clave = string.IsNullOrWhiteSpace(a.ClaveCuadroBasico) ? null : $" · Clave {a.ClaveCuadroBasico}";
+        var obs = string.IsNullOrWhiteSpace(a.Observaciones) ? null : $" · {a.Observaciones}";
+        return $"{dosis} {a.Unidad} · Vía {a.Via}{clave}{obs}";
     }
 }

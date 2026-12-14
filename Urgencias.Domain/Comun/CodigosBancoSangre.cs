@@ -34,23 +34,14 @@ public static class CodigosBancoSangre
         _ => throw new ArgumentOutOfRangeException(nameof(prioridad), prioridad, "Prioridad no válida.")
     };
 
-    /// <summary>Rechazada o cancelada: ya no se entregará nada más de esa solicitud.</summary>
     /// <summary>Para CU23: estado de Banco al estado general (Pendiente, Aceptada, Rechazada o Atendida).</summary>
-    public static EstadoSolicitud AEstadoGenerico(string? estado)
+    public static EstadoSolicitud AEstadoGenerico(string? estado) => estado?.Trim().ToLowerInvariant() switch
     {
-        if (string.IsNullOrWhiteSpace(estado) ||
-            string.Equals(estado, EstadoPendienteEnvio, StringComparison.OrdinalIgnoreCase))
-        {
-            return EstadoSolicitud.Pendiente;
-        }
-
-        if (string.Equals(estado, EstadoEntregada, StringComparison.OrdinalIgnoreCase))
-        {
-            return EstadoSolicitud.Atendida;
-        }
-
-        return EsEstadoCerrado(estado) ? EstadoSolicitud.Rechazada : EstadoSolicitud.Aceptada;
-    }
+        EstadoEntregada => EstadoSolicitud.Atendida,
+        EstadoRechazada or EstadoCancelada => EstadoSolicitud.Rechazada,
+        EstadoRecibida or EstadoEnRevision or EstadoRequiereCorreccion or "pendiente_envio" or null or "" => EstadoSolicitud.Pendiente,
+        _ => EstadoSolicitud.Aceptada
+    };
 
     public static bool EsEstadoCerrado(string? estado) =>
         string.Equals(estado, EstadoRechazada, StringComparison.OrdinalIgnoreCase) ||

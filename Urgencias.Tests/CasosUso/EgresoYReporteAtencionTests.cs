@@ -264,6 +264,16 @@ public sealed class EgresoYReporteAtencionTests
         Assert.True(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.Defuncion, FechaHoraDefuncion: Base, CausaDefuncionCie10: "I46.9")).IsValid);
         Assert.True(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.ReferenciaOtraUnidad, UnidadDestino: "HG Zona 1")).IsValid);
         Assert.True(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.AltaVoluntaria)).IsValid);
+
+        // Traslados: folio obligatorio y con prefijo según el destino (PH- para Piso, QX- para Quirófano).
+        Assert.False(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoPiso)).IsValid);
+        Assert.False(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoPiso, FolioDestino: "asd")).IsValid);
+        Assert.False(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoPiso, FolioDestino: "QX-SOL-2026-000001")).IsValid);
+        Assert.True(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoPiso, FolioDestino: "PH-RC-2026-000001")).IsValid);
+
+        Assert.False(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoQuirofano)).IsValid);
+        Assert.False(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoQuirofano, FolioDestino: "PH-RC-2026-000001")).IsValid);
+        Assert.True(v.Validate(new EgresarPacienteCommand("URG-1", TipoEgreso.TrasladoQuirofano, FolioDestino: "QX-SOL-2026-000001")).IsValid);
     }
 
     [Fact]
@@ -420,5 +430,96 @@ public sealed class EgresoYReporteAtencionTests
         Assert.Equal("6f1d2c3b-0a4e-4b5f-8c6d-7e8f9a0b1c23", a.GetProperty("medicoCertificaPersonalUuid").GetString());
         Assert.False(a.TryGetProperty("fechaHoraDefuncion", out _));
         Assert.False(a.TryGetProperty("medicoCertificaUuid", out _));
+    }
+
+    [Fact]
+    public async Task TrasladoPiso_SinTrasladoSolicitado_SeRechaza()
+    {
+        var ingreso = Ingreso("URG-20261214-70000020");
+        ConIngreso(ingreso);
+
+        var resultado = await Handler().Handle(
+            new EgresarPacienteCommand(ingreso.Folio, TipoEgreso.TrasladoPiso, FolioDestino: "PH-RC-2026-000001"),
+            CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("TRASLADO_NO_SOLICITADO", resultado.CodigoError);
+    }
+
+    [Theory]
+    [InlineData(TipoEgreso.TrasladoPiso, DepartamentoExterno.Quirofano, "QX-SOL-2026-000001", "PH-RC-2026-000001")]
+    [InlineData(TipoEgreso.TrasladoQuirofano, DepartamentoExterno.PisoHospitalario, null, "QX-SOL-2026-000001")]
+    public async Task Traslado_DestinoDistintoAlSolicitado_SeRechaza(
+        TipoEgreso tipoEgreso,
+        DepartamentoExterno destinoRegistrado,
+        string? folioRegistrado,
+        string folioEnviado)
+    {
+        var ingreso = Ingreso("URG-20261214-70000021");
+        ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+        {
+            Destino = destinoRegistrado,
+            FolioSolicitudExterna = folioRegistrado,
+            Estado = folioRegistrado is null ? "PENDIENTE_ENVIO" : "SOLICITADA",
+            Pendiente = folioRegistrado is null
+        };
+        ConIngreso(ingreso);
+
+        var resultado = await Handler().Handle(
+            new EgresarPacienteCommand(ingreso.Folio, tipoEgreso, FolioDestino: folioEnviado),
+            CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("DESTINO_TRASLADO_NO_COINCIDE", resultado.CodigoError);
+    }
+
+    [Fact]
+    public async Task TrasladoQuirofano_FolioNoCoincideConElRegistrado_SeRechaza()
+    {
+        var ingreso = Ingreso("URG-20261214-70000022");
+        ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+        {
+            Destino = DepartamentoExterno.Quirofano,
+            FolioSolicitudExterna = "QX-SOL-2026-000001",
+            Estado = "SOLICITADA"
+        };
+        ConIngreso(ingreso);
+
+        var resultado = await Handler().Handle(
+            new EgresarPacienteCommand(ingreso.Folio, TipoEgreso.TrasladoQuirofano, FolioDestino: "QX-SOL-2026-999999"),
+            CancellationToken.None);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("FOLIO_DESTINO_NO_COINCIDE", resultado.CodigoError);
+        Assert.Contains("QX-SOL-2026-000001", resultado.MensajeError);
+    }
+
+    [Theory]
+    [InlineData(TipoEgreso.TrasladoQuirofano, DepartamentoExterno.Quirofano, "QX-SOL-2026-000001", "qx-sol-2026-000001", "QX-SOL-2026-000001")]
+    [InlineData(TipoEgreso.TrasladoPiso, DepartamentoExterno.PisoHospitalario, "PH-RC-2026-000005", "PH-RC-2026-000005", "PH-RC-2026-000005")]
+    [InlineData(TipoEgreso.TrasladoPiso, DepartamentoExterno.PisoHospitalario, null, "PH-RC-2026-000006", "PH-RC-2026-000006")]
+    public async Task Traslado_ConDestinoYFolioValidos_EgresaYGuardaFolioDestino(
+        TipoEgreso tipoEgreso,
+        DepartamentoExterno destino,
+        string? folioRegistrado,
+        string folioEnviado,
+        string folioEsperado)
+    {
+        var ingreso = Ingreso("URG-20261214-70000023");
+        ingreso.TrasladoSolicitado = new SolicitudTrasladoUrgencias
+        {
+            Destino = destino,
+            FolioSolicitudExterna = folioRegistrado,
+            Estado = folioRegistrado is null ? "PENDIENTE_ENVIO" : "SOLICITADA",
+            Pendiente = folioRegistrado is null
+        };
+        ConIngreso(ingreso);
+
+        var resultado = await Handler().Handle(
+            new EgresarPacienteCommand(ingreso.Folio, tipoEgreso, FolioDestino: folioEnviado),
+            CancellationToken.None);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(folioEsperado, ingreso.Egreso!.FolioDestino);
     }
 }

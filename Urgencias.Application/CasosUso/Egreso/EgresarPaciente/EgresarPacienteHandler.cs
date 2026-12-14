@@ -68,6 +68,12 @@ public sealed class EgresarPacienteHandler
                 "Registra el diagnóstico principal (CU13) antes de egresar al paciente.");
         }
 
+        var errorTraslado = ValidarTrasladoDestino(ingreso, request.Tipo, request.FolioDestino);
+        if (errorTraslado is not null)
+        {
+            return errorTraslado;
+        }
+
         DatosDefuncion? defuncion = null;
         if (request.Tipo == TipoEgreso.Defuncion)
         {
@@ -93,7 +99,9 @@ public sealed class EgresarPacienteHandler
             Tipo = request.Tipo,
             IndicacionesEgreso = Vacio(request.IndicacionesEgreso),
             UnidadDestino = request.Tipo == TipoEgreso.ReferenciaOtraUnidad ? Vacio(request.UnidadDestino) : null,
-            FolioDestino = request.Tipo is TipoEgreso.TrasladoPiso or TipoEgreso.TrasladoQuirofano ? Vacio(request.FolioDestino) : null,
+            FolioDestino = request.Tipo is TipoEgreso.TrasladoPiso or TipoEgreso.TrasladoQuirofano
+                ? ingreso.TrasladoSolicitado?.FolioSolicitudExterna ?? Vacio(request.FolioDestino)
+                : null,
             Defuncion = defuncion,
             RegistradoPor = _usuarioActual.UsuarioId,
             MedicoNombre = _usuarioActual.Nombre,
@@ -122,6 +130,50 @@ public sealed class EgresarPacienteHandler
             envio.Estado,
             envio.FolioDocumento,
             envio.Motivo));
+    }
+
+    private static Resultado<EgresarPacienteResponse>? ValidarTrasladoDestino(
+        IngresoUrgencias ingreso,
+        TipoEgreso tipo,
+        string? folioDestino)
+    {
+        if (tipo is not (TipoEgreso.TrasladoPiso or TipoEgreso.TrasladoQuirofano))
+        {
+            return null;
+        }
+
+        var destinoEsperado = tipo == TipoEgreso.TrasladoPiso
+            ? DepartamentoExterno.PisoHospitalario
+            : DepartamentoExterno.Quirofano;
+        var nombreDestino = tipo == TipoEgreso.TrasladoPiso ? "Piso Hospitalario" : "Quirófano";
+
+        if (ingreso.TrasladoSolicitado is not { } traslado)
+        {
+            return Resultado<EgresarPacienteResponse>.Fallo(
+                "TRASLADO_NO_SOLICITADO",
+                $"Primero debes solicitar el traslado a {nombreDestino} antes de egresar con ese destino.");
+        }
+
+        if (traslado.Destino != destinoEsperado)
+        {
+            var destinoReal = traslado.Destino == DepartamentoExterno.PisoHospitalario
+                ? "Piso Hospitalario"
+                : "Quirófano";
+            var refFolio = traslado.FolioSolicitudExterna is { } f ? $" ({f})" : string.Empty;
+            return Resultado<EgresarPacienteResponse>.Fallo(
+                "DESTINO_TRASLADO_NO_COINCIDE",
+                $"Este ingreso tiene registrado un traslado a {destinoReal}{refFolio}, no a {nombreDestino}.");
+        }
+
+        if (traslado.FolioSolicitudExterna is { } folioRegistrado &&
+            !string.Equals(Vacio(folioDestino), folioRegistrado, StringComparison.OrdinalIgnoreCase))
+        {
+            return Resultado<EgresarPacienteResponse>.Fallo(
+                "FOLIO_DESTINO_NO_COINCIDE",
+                $"El folio destino debe coincidir con el folio de {nombreDestino} registrado para este ingreso ({folioRegistrado}).");
+        }
+
+        return null;
     }
 
     private static string? Vacio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();

@@ -13,5 +13,6 @@ public sealed class SolicitudTrasladoUrgencias
     public string? FolioSolicitudExterna { get; set; }
     public string Estado { get; set; } = string.Empty;
     public bool Pendiente { get; set; }
+    public string? SolicitadoPor { get; init; }
     public DateTimeOffset FechaSolicitudUtc { get; init; } = DateTimeOffset.UtcNow;
 }

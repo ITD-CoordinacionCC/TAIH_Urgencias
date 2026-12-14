@@ -24,21 +24,28 @@ public sealed class SolicitudesModel : PaginaUrgenciasModel
 
     public EstadoSolicitudesResponse? Estado { get; private set; }
 
-    public void OnGet()
+    public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         Folio = Folio?.Trim();
+        if (!string.IsNullOrWhiteSpace(Folio))
+        {
+            await ConsultarAsync(cancellationToken);
+        }
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         ModelState.Clear();
+        await ConsultarAsync(cancellationToken);
+        return Page();
+    }
 
+    private async Task ConsultarAsync(CancellationToken cancellationToken)
+    {
         var resultado = await EjecutarAsync(_sender, new ActualizarEstadoSolicitudesCommand(Folio?.Trim() ?? string.Empty), cancellationToken);
         if (resultado is { Exito: true })
         {
             Estado = resultado.Valor;
         }
-
-        return Page();
     }
 }

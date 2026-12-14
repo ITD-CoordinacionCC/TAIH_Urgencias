@@ -71,7 +71,7 @@ public sealed class FarmaciaClienteSimuladoTests
 
         var estado = await otraReplica.ConsultarEstadoAsync(primero.FolioFarmacia);
         Assert.NotNull(estado);
-        Assert.Equal(EstadoSolicitud.Atendida, estado.Estado);
+        Assert.Equal(EstadoSolicitud.Pendiente, estado.Estado);
     }
 
     [Fact]

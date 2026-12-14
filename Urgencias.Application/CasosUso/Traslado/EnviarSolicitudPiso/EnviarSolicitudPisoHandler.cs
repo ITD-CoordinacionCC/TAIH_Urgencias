@@ -100,7 +100,8 @@ public sealed class EnviarSolicitudPisoHandler
                 ClaveOrigen = solicitud.ClaveOrigen,
                 FolioSolicitudExterna = acuse.FolioSolicitud,
                 Estado = acuse.Estado,
-                Pendiente = false
+                Pendiente = false,
+                SolicitadoPor = _usuarioActual.UsuarioId
             };
             await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
 
@@ -123,7 +124,8 @@ public sealed class EnviarSolicitudPisoHandler
                 ClaveOrigen = solicitud.ClaveOrigen,
                 FolioSolicitudExterna = null,
                 Estado = EstadoPendienteEnvio,
-                Pendiente = true
+                Pendiente = true,
+                SolicitadoPor = _usuarioActual.UsuarioId
             };
             await _ingresoRepositorio.ActualizarAsync(ingreso, cancellationToken);
 

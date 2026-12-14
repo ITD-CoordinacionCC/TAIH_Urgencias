@@ -391,6 +391,10 @@ configs:
               set $$seguridad http://seguridad:8080;
               proxy_pass $$seguridad;
               proxy_set_header Host seguridad:8080;
+              proxy_set_header Accept-Encoding "";
+              sub_filter_types application/json;
+              sub_filter 'http://seguridad:8080' 'http://127.0.0.1:5089';
+              sub_filter_once off;
           }
       }
 

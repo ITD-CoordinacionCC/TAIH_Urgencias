@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentValidation;
 using Urgencias.Application.Comun.Validacion;
 using Urgencias.Domain.Enums;
@@ -33,6 +34,18 @@ public sealed class EgresarPacienteValidator : AbstractValidator<EgresarPaciente
             .MaximumLength(200)
             .SinOperadoresNoSql()
             .When(c => !string.IsNullOrWhiteSpace(c.UnidadDestino));
+
+        RuleFor(c => c.FolioDestino)
+            .NotEmpty().WithMessage("Indica el folio de traslado de Piso Hospitalario (ej. PH-RC-2026-000001).")
+            .Matches("^PH-[A-Za-z0-9-]+$", RegexOptions.IgnoreCase)
+            .WithMessage("El folio destino de traslado a piso debe corresponder a Piso Hospitalario (prefijo PH-).")
+            .When(c => c.Tipo == TipoEgreso.TrasladoPiso);
+
+        RuleFor(c => c.FolioDestino)
+            .NotEmpty().WithMessage("Indica el folio de solicitud de Quirófano (ej. QX-SOL-2026-000001).")
+            .Matches("^QX-[A-Za-z0-9-]+$", RegexOptions.IgnoreCase)
+            .WithMessage("El folio destino de traslado a quirófano debe corresponder a Quirófano (prefijo QX-).")
+            .When(c => c.Tipo == TipoEgreso.TrasladoQuirofano);
 
         RuleFor(c => c.FolioDestino)
             .MaximumLength(30)

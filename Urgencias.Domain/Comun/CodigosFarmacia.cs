@@ -28,11 +28,11 @@ public static class CodigosFarmacia
     /// Para CU23: misma traducción que el cliente HTTP de Farmacia. Un estado que no se conozca
     /// se toma como Aceptada (Farmacia ya la tiene).
     /// </summary>
-    public static EstadoSolicitud AEstadoGenerico(string? estado) => estado?.ToUpperInvariant() switch
+    public static EstadoSolicitud AEstadoGenerico(string? estado) => estado?.Trim().ToUpperInvariant() switch
     {
-        EstadoEntregada or EstadoListaParaRecoger => EstadoSolicitud.Atendida,
+        EstadoEntregada => EstadoSolicitud.Atendida,
         EstadoRechazada or EstadoCancelada or EstadoVencida => EstadoSolicitud.Rechazada,
-        EstadoRecibida or EstadoEnValidacion or EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
+        EstadoRecibida or EstadoEnValidacion or EstadoListaParaRecoger or EstadoParcialConVale or EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
         _ => EstadoSolicitud.Aceptada
     };
 }

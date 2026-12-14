@@ -219,9 +219,9 @@ public sealed partial class FarmaciaClienteHttp : ClienteModuloExternoHttpBase, 
 
     private static EstadoSolicitud MapearEstadoGenerico(string? estado) => estado?.ToUpperInvariant() switch
     {
-        "ENTREGADA" or CodigosFarmacia.EstadoListaParaRecoger => EstadoSolicitud.Atendida,
+        "ENTREGADA" => EstadoSolicitud.Atendida,
         "RECHAZADA" or "CANCELADA" or "VENCIDA" => EstadoSolicitud.Rechazada,
-        "RECIBIDA" or "EN_VALIDACION" => EstadoSolicitud.Pendiente,
+        "RECIBIDA" or "EN_VALIDACION" or CodigosFarmacia.EstadoListaParaRecoger or CodigosFarmacia.EstadoParcialConVale => EstadoSolicitud.Pendiente,
         _ => EstadoSolicitud.Aceptada
     };
 

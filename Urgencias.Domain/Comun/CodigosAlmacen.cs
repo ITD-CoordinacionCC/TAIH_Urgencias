@@ -33,13 +33,13 @@ public static class CodigosAlmacen
 
     /// <summary>
     /// Estado genérico para CU23: SURTIDA o RECIBIDA = atendida; RECHAZADA o CANCELADA = rechazada;
-    /// PENDIENTE_ENVIO = pendiente; lo demás = aceptada.
+    /// SOLICITADA o PENDIENTE_ENVIO = pendiente; AUTORIZADA/EN_SURTIDO/SURTIDA_PARCIAL = aceptada.
     /// </summary>
     public static EstadoSolicitud AEstadoGenerico(string? estado) => estado?.ToUpperInvariant() switch
     {
         EstadoSurtida or EstadoRecibida => EstadoSolicitud.Atendida,
         EstadoRechazada or EstadoCancelada => EstadoSolicitud.Rechazada,
-        EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
+        EstadoSolicitada or EstadoPendienteEnvio or null or "" => EstadoSolicitud.Pendiente,
         _ => EstadoSolicitud.Aceptada
     };
 }

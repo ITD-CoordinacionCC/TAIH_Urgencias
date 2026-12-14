@@ -119,6 +119,8 @@
         ConsultarHistorialAtencionHandler.EventoManiobra => "Maniobra",
         ConsultarHistorialAtencionHandler.EventoProcedimiento => "Procedimiento",
         ConsultarHistorialAtencionHandler.EventoSangre => "Sangre",
+        ConsultarHistorialAtencionHandler.EventoMedicamento => "Medicamento",
+        ConsultarHistorialAtencionHandler.EventoTraslado => "Traslado",
         ConsultarHistorialAtencionHandler.EventoEgreso => "Egreso",
         _ => tipo
     };
@@ -126,8 +128,9 @@
     static string Color(string tipo) => tipo switch
     {
         ConsultarHistorialAtencionHandler.EventoTriage => "text-bg-warning",
-        ConsultarHistorialAtencionHandler.EventoDiagnostico => "text-bg-primary",
+        ConsultarHistorialAtencionHandler.EventoDiagnostico or ConsultarHistorialAtencionHandler.EventoTraslado => "text-bg-primary",
         ConsultarHistorialAtencionHandler.EventoManiobra or ConsultarHistorialAtencionHandler.EventoSangre => "text-bg-danger",
+        ConsultarHistorialAtencionHandler.EventoMedicamento => "text-bg-info",
         ConsultarHistorialAtencionHandler.EventoEgreso => "text-bg-dark",
         ConsultarHistorialAtencionHandler.EventoNotaInicial or ConsultarHistorialAtencionHandler.EventoNotaEvolucion => "text-bg-success",
         _ => "text-bg-secondary"

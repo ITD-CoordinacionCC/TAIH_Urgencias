@@ -63,6 +63,7 @@ public sealed class ActualizarEstadoSolicitudesHandler
         await ActualizarEstudiosImagenAsync(ingreso, filas, avisos, cancellationToken);
         await ActualizarInsumosAsync(ingreso.Folio, filas, avisos, cancellationToken);
         await ActualizarRecetasAsync(ingreso, filas, avisos, cancellationToken);
+        AgregarTraslado(ingreso, filas);
 
         var pendientes = filas.Count(f => f.PendienteEnvio);
         if (pendientes > 0)
@@ -330,6 +331,46 @@ public sealed class ActualizarEstadoSolicitudesHandler
                     Surtida = p.Surtida
                 })
                 .ToList();
+
+    private static void AgregarTraslado(IngresoUrgencias ingreso, List<SolicitudExternaEstadoDto> filas)
+    {
+        if (ingreso.TrasladoSolicitado is not { } traslado)
+        {
+            return;
+        }
+
+        var descripcion = traslado.Destino == DepartamentoExterno.PisoHospitalario
+            ? "Traslado a Piso Hospitalario"
+            : "Solicitud de cirugía en Quirófano";
+
+        filas.Add(new SolicitudExternaEstadoDto(
+            traslado.Destino,
+            descripcion,
+            traslado.FolioSolicitudExterna,
+            traslado.Estado,
+            TraducirEstadoTraslado(traslado.Estado, traslado.Pendiente),
+            null,
+            traslado.Pendiente,
+            Actualizada: !traslado.Pendiente,
+            traslado.FechaSolicitudUtc,
+            traslado.Pendiente ? null : traslado.FechaSolicitudUtc));
+    }
+
+    private static EstadoSolicitud TraducirEstadoTraslado(string? estado, bool pendiente)
+    {
+        if (pendiente || string.IsNullOrWhiteSpace(estado))
+        {
+            return EstadoSolicitud.Pendiente;
+        }
+
+        return estado.Trim().ToUpperInvariant() switch
+        {
+            "REALIZADA" or "COMPLETADA" or "INGRESADO" or "ATENDIDA" => EstadoSolicitud.Atendida,
+            "RECHAZADA" or "CANCELADA" => EstadoSolicitud.Rechazada,
+            "SOLICITADA" or "PENDIENTE" or "EN_ESPERA" or "PENDIENTE_ENVIO" => EstadoSolicitud.Pendiente,
+            _ => EstadoSolicitud.Aceptada
+        };
+    }
 
     // Los cuatro módulos usan el mismo texto "PENDIENTE_ENVIO" para lo que no se pudo enviar.
     private static bool EsPendienteEnvio(string? estado) =>

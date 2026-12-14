@@ -147,6 +147,23 @@ public sealed class ConsultarHistorialAtencionBranchesTests
                     FechaSolicitudUtc = baseUtc.AddMinutes(46)
                 }
             ],
+            AdministracionesMedicamento =
+            [
+                new RegistroAdministracionMedicamento
+                {
+                    Medicamento = "Epinefrina", ClaveCuadroBasico = "010000061100", Dosis = 1.5m,
+                    Unidad = UnidadDosis.Mg, Via = ViaAdministracion.Intravenosa,
+                    HoraAdministracionUtc = baseUtc.AddMinutes(47), Observaciones = "Sin reacción",
+                    RegistradoPor = "Enf 1"
+                },
+                new RegistroAdministracionMedicamento
+                {
+                    Medicamento = "Paracetamol", ClaveCuadroBasico = null, Dosis = 500m,
+                    Unidad = UnidadDosis.Mg, Via = ViaAdministracion.Oral,
+                    HoraAdministracionUtc = baseUtc.AddMinutes(48), Observaciones = null,
+                    RegistradoPor = "Enf 2"
+                }
+            ],
             Egreso = new EgresoUrgencias
             {
                 Tipo = TipoEgreso.Defuncion,
@@ -169,10 +186,12 @@ public sealed class ConsultarHistorialAtencionBranchesTests
         var res = await handler.Handle(new ConsultarHistorialAtencionQuery(" URG-HIST-1 "), CancellationToken.None);
 
         Assert.True(res.Exito);
-        Assert.Equal(18, res.Valor!.Eventos.Count);
+        Assert.Equal(20, res.Valor!.Eventos.Count);
         Assert.Contains(res.Valor.Eventos, e => e.Detalle!.Contains("Glucosa 110"));
         Assert.Contains(res.Valor.Eventos, e => e.Detalle!.Contains("ALERTA ROJA"));
         Assert.Contains(res.Valor.Eventos, e => e.Titulo == "Procedimiento: Drenaje pleural");
+        Assert.Contains(res.Valor.Eventos, e => e.Tipo == ConsultarHistorialAtencionHandler.EventoMedicamento && e.Detalle!.Contains("Clave 010000061100") && e.Detalle.Contains("Sin reacción"));
+        Assert.Contains(res.Valor.Eventos, e => e.Tipo == ConsultarHistorialAtencionHandler.EventoMedicamento && e.Titulo == "Medicamento: Paracetamol" && !e.Detalle!.Contains("Clave"));
         Assert.Contains(res.Valor.Eventos, e => e.Detalle!.Contains("Defunción"));
     }
 
@@ -208,8 +227,38 @@ public sealed class ConsultarHistorialAtencionBranchesTests
         {
             Folio = "URG-UN",
             HoraLlegadaUtc = baseUtc,
+            TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.PisoHospitalario,
+                FolioSolicitudExterna = null,
+                Estado = "PENDIENTE_ENVIO",
+                Pendiente = true,
+                SolicitadoPor = "Dr. Piso",
+                FechaSolicitudUtc = baseUtc.AddMinutes(3)
+            },
             Egreso = new EgresoUrgencias { Tipo = TipoEgreso.ReferenciaOtraUnidad, UnidadDestino = "HGZ 1", FechaEgresoUtc = baseUtc.AddMinutes(5) }
         };
-        Assert.Contains(ConsultarHistorialAtencionHandler.ArmarEventos(conUnidad), e => e.Detalle!.Contains("HGZ 1"));
+        var evUnidad = ConsultarHistorialAtencionHandler.ArmarEventos(conUnidad);
+        Assert.Contains(evUnidad, e => e.Detalle!.Contains("HGZ 1"));
+        Assert.Contains(evUnidad, e => e.Tipo == ConsultarHistorialAtencionHandler.EventoTraslado && e.Titulo == "Traslado a Piso Hospitalario" && e.Detalle == "PENDIENTE_ENVIO");
+
+        var conQuirofano = new IngresoUrgencias
+        {
+            Folio = "URG-QX",
+            HoraLlegadaUtc = baseUtc,
+            TrasladoSolicitado = new SolicitudTrasladoUrgencias
+            {
+                Destino = DepartamentoExterno.Quirofano,
+                FolioSolicitudExterna = "QX-SOL-2026-000001",
+                Estado = "SOLICITADA",
+                Pendiente = false,
+                SolicitadoPor = "Dr. Qx",
+                FechaSolicitudUtc = baseUtc.AddMinutes(4)
+            }
+        };
+        Assert.Contains(ConsultarHistorialAtencionHandler.ArmarEventos(conQuirofano),
+            e => e.Tipo == ConsultarHistorialAtencionHandler.EventoTraslado &&
+                 e.Titulo == "Solicitud de cirugía a Quirófano" &&
+                 e.Detalle == "SOLICITADA · QX-SOL-2026-000001");
     }
 }
